@@ -10,13 +10,15 @@
     "test": "jest --runInBand",
     "seed:path": "node scripts/seed-path.js",
     "seed": "node scripts/seed-all.js",
-    "gen:geo": "node scripts/generate-geo.js"
+    "gen:geo": "node scripts/generate-geo.js",
+    "gen:llm": "node scripts/generate-llm.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "i18n-iso-countries": "^7.14.0",
