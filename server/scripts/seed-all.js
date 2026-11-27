@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { seedPath } = require('./seed-path');
+const { seedGeoIfEmpty } = require('./generate-geo');
 
 const SEEDS_DIR = path.join(__dirname, '..', 'db', 'seeds');
 
@@ -9,6 +10,7 @@ async function seedAll(pool) {
     await pool.query(fs.readFileSync(path.join(SEEDS_DIR, f), 'utf8'));
   }
   await seedPath(pool);
+  await seedGeoIfEmpty(pool);
 }
 
 module.exports = { seedAll };

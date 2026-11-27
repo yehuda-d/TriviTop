@@ -1,4 +1,5 @@
 const { GoogleGenAI, Type } = require('@google/genai');
+const { withRetry, isTransient } = require('../retry');
 
 const DIFFICULTY_HE = {
   1: 'קל — ידע כללי שכל ישראלי ממוצע יודע',
@@ -42,21 +43,38 @@ function buildPrompt({ topicName, difficulty, count, avoid }) {
   ].filter(Boolean).join('\n');
 }
 
-function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || 'gemini-2.5-flash' } = {}) {
+const DEFAULT_MODELS = ['gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+
+function modelsFromEnv() {
+  const raw = process.env.GEMINI_MODEL;
+  return raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : DEFAULT_MODELS;
+}
+
+// Tries each model in order; a model that stays overloaded after retries falls through to the next.
+function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = modelsFromEnv(), client, retry } = {}) {
   if (!apiKey) throw new Error('GEMINI_API_KEY is not set');
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = client || new GoogleGenAI({ apiKey });
   return {
-    name: `gemini:${model}`,
+    name: `gemini:${models.join(',')}`,
     async generate(args) {
-      const response = await ai.models.generateContent({
-        model,
-        contents: buildPrompt(args),
-        config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.9 },
-      });
-      const items = JSON.parse(response.text);
-      return items.map(item => ({ ...item, difficulty: args.difficulty }));
+      let lastErr;
+      for (const model of models) {
+        try {
+          const response = await withRetry(() => ai.models.generateContent({
+            model,
+            contents: buildPrompt(args),
+            config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.9 },
+          }), retry);
+          const items = JSON.parse(response.text);
+          return items.map(item => ({ ...item, difficulty: args.difficulty }));
+        } catch (err) {
+          lastErr = err;
+          if (!isTransient(err) && !/NOT_FOUND|no longer available/i.test(String(err.message))) throw err;
+        }
+      }
+      throw lastErr;
     },
   };
 }
 
-module.exports = { createGeminiProvider, buildPrompt };
+module.exports = { createGeminiProvider, buildPrompt, DEFAULT_MODELS };
