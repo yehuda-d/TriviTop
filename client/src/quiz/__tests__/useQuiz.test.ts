@@ -3,12 +3,13 @@ import type { StartQuizResponse } from '@/api/types';
 import { useQuiz } from '../useQuiz';
 
 jest.mock('@/api/client', () => ({
+  ApiError: jest.requireActual('@/api/client').ApiError,
   api: {
     answer: jest.fn(async () => ({ correct: true, correctAnswer: 'א', explanation: null })),
     finishQuiz: jest.fn(async () => ({ correct: 10, total: 10, stars: 3, prevStars: 0, diamondsEarned: 20, xpEarned: 100, user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 120, xp: 100 } })),
   },
 }));
-const { api } = jest.requireMock('@/api/client');
+const { api, ApiError } = jest.requireMock('@/api/client');
 
 const start: StartQuizResponse = {
   sessionId: 's1',
@@ -44,4 +45,25 @@ test('next after the last question finishes once and sets the result', async () 
   expect(api.finishQuiz).toHaveBeenCalledTimes(1);
   expect(result.current.state).toBe('done');
   expect(result.current.result?.stars).toBe(3);
+});
+
+test('already_answered response recovers the stored feedback', async () => {
+  api.answer.mockRejectedValueOnce(new ApiError(400, 'x', 'already_answered', { correct: false, correctAnswer: 'ב', explanation: null }));
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { result.current.choose('א'); });
+  expect(result.current.state).toBe('feedback');
+  expect(result.current.feedback).toEqual({ correct: false, correctAnswer: 'ב', explanation: null });
+});
+
+test('a failed timeout submit is not resent automatically', async () => {
+  api.answer.mockRejectedValueOnce(new ApiError(0, 'אין חיבור לשרת'));
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { jest.advanceTimersByTime(30_000); });
+  await act(async () => { jest.advanceTimersByTime(10_000); });
+  expect(api.answer).toHaveBeenCalledTimes(1);
+  expect(result.current.state).toBe('answering');
+  expect(result.current.error).toBe('אין חיבור לשרת');
+  await act(async () => { result.current.choose('א'); });
+  expect(api.answer).toHaveBeenCalledTimes(2);
+  expect(result.current.state).toBe('feedback');
 });

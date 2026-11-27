@@ -18,4 +18,9 @@ function connectionConfig() {
   };
 }
 
-module.exports = new Pool(connectionConfig());
+const pool = new Pool(connectionConfig());
+
+// Without a listener, an idle client error (e.g. Neon closing a connection) crashes the process.
+pool.on('error', (err) => console.error('pg pool error:', err.message));
+
+module.exports = pool;

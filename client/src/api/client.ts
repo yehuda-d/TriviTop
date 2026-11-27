@@ -6,7 +6,7 @@ import type {
 } from './types';
 
 export class ApiError extends Error {
-  constructor(public status: number, public userMessage: string, public code?: string) {
+  constructor(public status: number, public userMessage: string, public code?: string, public data?: unknown) {
     super(`${status} ${code ?? ''}`.trim());
     this.name = 'ApiError';
   }
@@ -46,7 +46,7 @@ export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const code = (data as { error?: string }).error;
-    throw new ApiError(res.status, (code && USER_MESSAGES[code]) || strings.errorGeneric, code);
+    throw new ApiError(res.status, (code && USER_MESSAGES[code]) || strings.errorGeneric, code, data);
   }
   return data as T;
 }

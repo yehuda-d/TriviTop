@@ -29,6 +29,7 @@ app.use('/api/topics', require('./routes/topics'));
 app.use('/api/path', require('./routes/path'));
 
 app.use('/api/quiz', require('./routes/quiz'));
+app.use('/api/images', require('./routes/images'));
 app.use('/api/questions', require('./routes/questions'));
 
 module.exports = app;

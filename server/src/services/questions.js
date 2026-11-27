@@ -76,7 +76,8 @@ function publicQuestion(row) {
     id: row.id,
     text: row.text,
     answers: shuffle([row.correct_answer, ...row.wrong_answers.map(w => w.text)]),
-    imageUrl: row.image_url || null,
+    // Opaque URL: the real image URL (e.g. flagcdn .../fr.png) would reveal the answer.
+    imageUrl: row.image_url ? `/api/images/questions/${row.id}` : null,
   };
 }
 

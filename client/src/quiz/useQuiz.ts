@@ -17,6 +17,8 @@ export function useQuiz(start: StartQuizResponse) {
   // Mirrors state synchronously so double taps within one frame are ignored.
   const stateRef = useRef<QuizState>('answering');
   const indexRef = useRef(0);
+  // Index of the question already auto-submitted on timeout (never resend automatically after an error).
+  const autoSubmittedRef = useRef(-1);
 
   const setState = (s: QuizState) => { stateRef.current = s; setStateRaw(s); };
   const question = start.questions[index];
@@ -31,6 +33,13 @@ export function useQuiz(start: StartQuizResponse) {
       setFeedback(res);
       setState('feedback');
     } catch (e) {
+      // The server already has an answer (our earlier response was lost): show its stored feedback.
+      if (e instanceof ApiError && e.code === 'already_answered' && e.data) {
+        const { correct, correctAnswer, explanation } = e.data as AnswerResponse;
+        setFeedback({ correct, correctAnswer, explanation });
+        setState('feedback');
+        return;
+      }
       setError(e instanceof ApiError ? e.userMessage : strings.errorGeneric);
       setSelected(null);
       setState('answering');
@@ -71,8 +80,11 @@ export function useQuiz(start: StartQuizResponse) {
   }, [state, index]);
 
   useEffect(() => {
-    if (state === 'answering' && secondsLeft === 0) submit(null);
-  }, [state, secondsLeft, submit]);
+    if (state === 'answering' && secondsLeft === 0 && autoSubmittedRef.current !== index) {
+      autoSubmittedRef.current = index;
+      submit(null);
+    }
+  }, [state, secondsLeft, index, submit]);
 
   return { question, index, total, secondsLeft, state, selected, feedback, result, error, choose: submit, next };
 }

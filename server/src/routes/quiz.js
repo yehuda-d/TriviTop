@@ -89,8 +89,12 @@ router.post('/:id/answer', async (req, res) => {
     if (!session) return { status: 404, body: { error: 'not_found' } };
     if (session.result) return { status: 400, body: { error: 'session_finished' } };
     if (!session.question_ids.includes(questionId)) return { status: 400, body: { error: 'question_not_in_session' } };
-    if (session.answers[questionId]) return { status: 400, body: { error: 'already_answered' } };
     const { rows: [q] } = await client.query('SELECT correct_answer, explanation FROM questions WHERE id = $1', [questionId]);
+    const previous = session.answers[questionId];
+    if (previous) {
+      // Lets a client whose first response was lost recover the stored feedback; the score is unchanged.
+      return { status: 400, body: { error: 'already_answered', correct: previous.correct, correctAnswer: q.correct_answer, explanation: q.explanation } };
+    }
     const correct = answer !== null && answer === q.correct_answer;
     await client.query(
       'UPDATE quiz_sessions SET answers = answers || $2::jsonb WHERE id = $1',
@@ -107,6 +111,8 @@ router.post('/:id/finish', async (req, res) => {
     cfg[k] = await getConfig(k);
   }
   const out = await withTransaction(async (client) => {
+    // Serialise all finishes of this user so two sessions of the same level cannot both pay first-clear rewards.
+    await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
     const session = await lockSession(client, req.params.id, req.user.id);
     if (!session) return { status: 404, body: { error: 'not_found' } };
     if (session.result) return { status: 200, body: session.result };

@@ -3,6 +3,7 @@ services:
     name: trivitop
     runtime: node
     plan: free
+    region: frankfurt
     rootDir: server
     buildCommand: npm ci
     startCommand: npm start

@@ -107,6 +107,7 @@ test('three reports deactivate a question', async () => {
   const qid = (await pool.query('SELECT id FROM questions LIMIT 1')).rows[0].id;
   for (let i = 0; i < 3; i++) {
     const u = await createUser();
+    await pool.query('INSERT INTO user_seen_questions (user_id, question_id) VALUES ($1, $2)', [u.user.id, qid]);
     const res = await request(app).post(`/api/questions/${qid}/report`).set('Authorization', `Bearer ${u.token}`).send({ reason: 'wrong_answer' });
     expect(res.status).toBe(204);
   }
@@ -116,6 +117,7 @@ test('three reports deactivate a question', async () => {
 
 test('repeated reports from the same user count once', async () => {
   const qid = (await pool.query('SELECT id FROM questions LIMIT 1')).rows[0].id;
+  await pool.query('INSERT INTO user_seen_questions (user_id, question_id) VALUES ($1, $2)', [user.id, qid]);
   for (let i = 0; i < 3; i++) {
     expect((await request(app).post(`/api/questions/${qid}/report`).set(auth).send({ reason: 'unclear' })).status).toBe(204);
   }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api/client';
+import { API_URL } from '@/api/http';
 import type { StartQuizResponse } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { quizStore } from '@/quiz/store';
@@ -62,7 +63,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
 
       {question.imageUrl ? (
         <View style={styles.flagCard}>
-          <Image source={{ uri: question.imageUrl }} style={styles.flag} contentFit="contain" />
+          <Image source={{ uri: question.imageUrl.startsWith('/') ? `${API_URL}${question.imageUrl}` : question.imageUrl }} style={styles.flag} contentFit="contain" />
         </View>
       ) : null}
 
