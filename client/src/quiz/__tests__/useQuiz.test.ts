@@ -67,3 +67,11 @@ test('a failed timeout submit is not resent automatically', async () => {
   expect(api.answer).toHaveBeenCalledTimes(2);
   expect(result.current.state).toBe('feedback');
 });
+
+test('timer keeps running while the app is backgrounded (deadline-based)', async () => {
+  const { result } = await renderHook(() => useQuiz(start));
+  // Simulate the OS freezing JS timers: the clock moves 20s but no interval ticks fire.
+  await act(async () => { jest.setSystemTime(Date.now() + 20_000); });
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  expect(result.current.secondsLeft).toBe(9);
+});

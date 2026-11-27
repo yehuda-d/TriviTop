@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { ApiError, api } from '@/api/client';
 import type { AnswerResponse, FinishResponse, StartQuizResponse } from '@/api/types';
 import { strings } from '@/strings/he';
@@ -73,10 +74,19 @@ export function useQuiz(start: StartQuizResponse) {
     setState('answering');
   }, [finish, start.questionSeconds, total]);
 
+  // Deadline-based: time keeps running while the app is minimized (anti-cheat), even if the OS
+  // pauses JS timers in the background — the next tick or AppState change catches up.
+  const deadlineRef = useRef(0);
+  useEffect(() => {
+    deadlineRef.current = Date.now() + start.questionSeconds * 1000;
+  }, [index, start.questionSeconds]);
+
   useEffect(() => {
     if (state !== 'answering') return;
-    const timer = setInterval(() => setSecondsLeft(s => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(timer);
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    const timer = setInterval(tick, 250);
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') tick(); });
+    return () => { clearInterval(timer); sub.remove(); };
   }, [state, index]);
 
   useEffect(() => {
