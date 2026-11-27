@@ -17,5 +17,5 @@ module.exports = { seedAll };
 
 if (require.main === module) {
   const pool = require('../src/db');
-  seedAll(pool).then(() => console.log('Seeded')).catch(e => { console.error(e); process.exitCode = 1; }).finally(() => pool.end());
+  seedAll(pool).then(() => console.log('Seeded')).catch(e => { console.error('seed failed:', require('../src/describeError').describeError(e)); process.exitCode = 1; }).finally(() => pool.end());
 }

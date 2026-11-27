@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { describeError } = require('./describeError');
 
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'db', 'migrations');
 
@@ -23,7 +24,7 @@ async function migrate(pool) {
       applied.push(file);
     } catch (err) {
       await client.query('ROLLBACK');
-      throw new Error(`Migration ${file} failed: ${err.message}`);
+      throw new Error(`Migration ${file} failed: ${describeError(err)}`);
     } finally {
       client.release();
     }
@@ -37,6 +38,6 @@ if (require.main === module) {
   const pool = require('./db');
   migrate(pool)
     .then(applied => { console.log(applied.length ? `Applied: ${applied.join(', ')}` : 'No new migrations'); })
-    .catch(err => { console.error(err.message); process.exitCode = 1; })
+    .catch(err => { console.error('migrate failed:', describeError(err)); process.exitCode = 1; })
     .finally(() => pool.end());
 }
