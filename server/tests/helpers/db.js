@@ -16,6 +16,12 @@ async function resetDb() {
       await pool.query(fs.readFileSync(path.join(SEEDS_DIR, f), 'utf8'));
     }
   }
+  await seedBaseline();
+}
+
+// path levels are part of the baseline content
+async function seedBaseline() {
+  await require('../../scripts/seed-path').seedPath(pool);
 }
 
 async function closeDb() {

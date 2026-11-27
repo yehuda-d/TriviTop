@@ -17,4 +17,6 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/me', require('./routes/me'));
 app.use('/api/topics', require('./routes/topics'));
 
+app.use('/api/path', require('./routes/path'));
+
 module.exports = app;
