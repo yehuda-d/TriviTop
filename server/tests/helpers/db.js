@@ -23,3 +23,15 @@ async function closeDb() {
 }
 
 module.exports = { pool, resetDb, closeDb };
+
+async function createUser({ diamonds = 100, nickname = 'בודק' } = {}) {
+  const { createToken, hashToken } = require('../../src/auth');
+  const token = createToken();
+  const { rows } = await pool.query(
+    'INSERT INTO users (token_hash, nickname, diamonds) VALUES ($1, $2, $3) RETURNING *',
+    [hashToken(token), nickname, diamonds]
+  );
+  return { user: rows[0], token };
+}
+
+module.exports.createUser = createUser;

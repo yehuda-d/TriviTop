@@ -13,6 +13,8 @@ app.get('/health', async (req, res) => {
   }
 });
 
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/me', require('./routes/me'));
 app.use('/api/topics', require('./routes/topics'));
 
 module.exports = app;
