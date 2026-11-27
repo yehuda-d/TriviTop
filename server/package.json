@@ -4,7 +4,7 @@
   "description": "TriviTop trivia game server",
   "main": "index.js",
   "scripts": {
-    "start": "node src/migrate.js && node index.js",
+    "start": "node src/migrate.js && node scripts/seed-all.js && node index.js",
     "dev": "nodemon index.js",
     "migrate": "node src/migrate.js",
     "test": "jest --runInBand",
@@ -29,5 +29,8 @@
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
