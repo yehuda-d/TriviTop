@@ -1,16 +1,15 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:16
-    container_name: codepath-db
+    container_name: trivitop-db
     environment:
       POSTGRES_PASSWORD: devpassword
-      POSTGRES_DB: codepath
+      POSTGRES_DB: trivitop
     ports:
       - "5432:5432"
     volumes:
-      - codepath-data:/var/lib/postgresql/data
+      - trivitop-data:/var/lib/postgresql/data
+      - ./server/db/init:/docker-entrypoint-initdb.d
 
 volumes:
-  codepath-data:
+  trivitop-data:

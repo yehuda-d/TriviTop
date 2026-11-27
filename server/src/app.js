@@ -1,0 +1,35 @@
+const express = require('express');
+const pool = require('./db');
+
+const app = express();
+app.use(express.json());
+
+// Bearer-token API without cookies, so a wildcard origin is safe (needed for the web build / dev tools).
+app.use((req, res, next) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
+
+app.get('/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true, db: true });
+  } catch (err) {
+    res.status(503).json({ ok: false, db: false });
+  }
+});
+
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/me', require('./routes/me'));
+app.use('/api/topics', require('./routes/topics'));
+
+app.use('/api/path', require('./routes/path'));
+
+app.use('/api/quiz', require('./routes/quiz'));
+app.use('/api/images', require('./routes/images'));
+app.use('/api/questions', require('./routes/questions'));
+
+module.exports = app;

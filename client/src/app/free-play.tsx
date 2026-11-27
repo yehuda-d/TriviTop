@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError, api } from '@/api/client';
+import type { Topic } from '@/api/types';
+import { ErrorRetry } from '@/components/ErrorRetry';
+import { GoldButton } from '@/components/GoldButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { startQuizAndGo } from '@/quiz/startQuiz';
+import { strings } from '@/strings/he';
+import { colors, fonts, radius } from '@/theme';
+
+const DIFFICULTIES = [1, 2, 3] as const;
+const messageOf = (e: unknown) => (e instanceof ApiError ? e.userMessage : strings.errorGeneric);
+
+export default function FreePlay() {
+  const insets = useSafeAreaInsets();
+  const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [topicId, setTopicId] = useState<number | null>(null);
+  const [difficulty, setDifficulty] = useState<1 | 2 | 3>(1);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const fetchTopics = () => {
+    api.getTopics().then(setTopics).catch(e => setLoadError(messageOf(e)));
+  };
+  useEffect(() => { fetchTopics(); }, []);
+  const retry = () => { setLoadError(null); fetchTopics(); };
+
+  const start = async () => {
+    if (!topicId) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await startQuizAndGo({ mode: 'free', topicId, difficulty });
+    } catch (e) {
+      setNotice(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loadError) return <ErrorRetry message={loadError} onRetry={retry} />;
+
+  return (
+    <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+      <ScreenHeader title={strings.freePlay} />
+      <Text style={styles.section}>{strings.chooseTopic}</Text>
+      {!topics ? <ActivityIndicator color={colors.goldBorder} /> : (
+        <View style={styles.grid}>
+          {topics.map(t => (
+            <Pressable
+              key={t.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: t.id === topicId }}
+              onPress={() => setTopicId(t.id)}
+              style={[styles.topic, t.id === topicId && styles.selected]}
+            >
+              <Text style={styles.topicIcon}>{t.icon}</Text>
+              <Text style={styles.topicName} numberOfLines={2}>{t.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <Text style={styles.section}>{strings.chooseDifficulty}</Text>
+      <View style={styles.segment}>
+        {DIFFICULTIES.map(d => (
+          <Pressable key={d} onPress={() => setDifficulty(d)} style={[styles.segItem, d === difficulty && styles.selected]}>
+            <Text style={styles.segText}>{strings.difficulty[d]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      <GoldButton title={strings.start} onPress={start} disabled={!topicId || busy} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flexGrow: 1, paddingHorizontal: 16, gap: 14 },
+  section: { fontFamily: fonts.bold, fontSize: 17, color: colors.textMuted },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  topic: {
+    width: '31.8%', aspectRatio: 1, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(251,191,36,0.3)',
+    backgroundColor: 'rgba(30,58,138,0.45)', alignItems: 'center', justifyContent: 'center', padding: 6, gap: 4,
+  },
+  selected: { borderColor: colors.goldLight, borderWidth: 2, backgroundColor: 'rgba(245,158,11,0.25)' },
+  topicIcon: { fontSize: 30 },
+  topicName: { fontFamily: fonts.bold, fontSize: 13, color: colors.goldLight, textAlign: 'center' },
+  segment: { flexDirection: 'row', gap: 8 },
+  segItem: {
+    flex: 1, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(251,191,36,0.3)',
+    alignItems: 'center', backgroundColor: 'rgba(30,58,138,0.45)',
+  },
+  segText: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldLight },
+  notice: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },
+});

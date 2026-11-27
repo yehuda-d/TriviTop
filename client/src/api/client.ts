@@ -1,0 +1,65 @@
+import { strings } from '@/strings/he';
+import { fetchWithTimeout } from './http';
+import { clearToken, ensureGuest } from './session';
+import type {
+  AnswerResponse, FinishResponse, PathResponse, ReportReason, StartQuizBody, StartQuizResponse, Topic, User,
+} from './types';
+
+export class ApiError extends Error {
+  constructor(public status: number, public userMessage: string, public code?: string, public data?: unknown) {
+    super(`${status} ${code ?? ''}`.trim());
+    this.name = 'ApiError';
+  }
+}
+
+const USER_MESSAGES: Record<string, string> = {
+  not_enough_questions: strings.notEnoughQuestions,
+};
+
+type Opts = { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown };
+
+async function once(path: string, { method = 'GET', body }: Opts): Promise<Response> {
+  const token = await ensureGuest();
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return fetchWithTimeout(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+async function attempt(path: string, opts: Opts): Promise<Response> {
+  const retries = (opts.method ?? 'GET') === 'GET' ? 1 : 0;
+  for (let i = 0; ; i++) {
+    try {
+      return await once(path, opts);
+    } catch {
+      if (i >= retries) throw new ApiError(0, strings.errorNetwork);
+    }
+  }
+}
+
+export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
+  let res = await attempt(path, opts);
+  if (res.status === 401) {
+    await clearToken();
+    res = await attempt(path, opts);
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = (data as { error?: string }).error;
+    throw new ApiError(res.status, (code && USER_MESSAGES[code]) || strings.errorGeneric, code, data);
+  }
+  return data as T;
+}
+
+export const api = {
+  getMe: () => request<User>('/api/me'),
+  updateMe: (body: { nickname?: string; avatar?: string }) => request<User>('/api/me', { method: 'PATCH', body }),
+  getTopics: () => request<Topic[]>('/api/topics'),
+  getPath: () => request<PathResponse>('/api/path'),
+  startQuiz: (body: StartQuizBody) => request<StartQuizResponse>('/api/quiz/start', { method: 'POST', body }),
+  answer: (sessionId: string, questionId: number, answer: string | null) =>
+    request<AnswerResponse>(`/api/quiz/${sessionId}/answer`, { method: 'POST', body: { questionId, answer } }),
+  finishQuiz: (sessionId: string) => request<FinishResponse>(`/api/quiz/${sessionId}/finish`, { method: 'POST' }),
+  reportQuestion: (id: number, reason: ReportReason) =>
+    request<void>(`/api/questions/${id}/report`, { method: 'POST', body: { reason } }),
+};
