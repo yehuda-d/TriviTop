@@ -1,0 +1,136 @@
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api } from '@/api/client';
+import type { StartQuizResponse } from '@/api/types';
+import { GoldButton } from '@/components/GoldButton';
+import { quizStore } from '@/quiz/store';
+import { useQuiz } from '@/quiz/useQuiz';
+import { strings } from '@/strings/he';
+import { colors, fonts, radius } from '@/theme';
+
+export default function QuizScreen() {
+  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const entry = quizStore.get(sessionId);
+  useEffect(() => { if (!entry) router.replace('/'); }, [entry]);
+  if (!entry) return null;
+  return <Quiz start={entry.start} />;
+}
+
+function Quiz({ start }: { start: StartQuizResponse }) {
+  const insets = useSafeAreaInsets();
+  const quiz = useQuiz(start);
+  const [reported, setReported] = useState<number | null>(null);
+  const { question, state, feedback, selected } = quiz;
+
+  useEffect(() => {
+    if (quiz.state === 'done' && quiz.result) {
+      quizStore.setResult(start.sessionId, quiz.result);
+      router.replace({ pathname: '/result', params: { sessionId: start.sessionId } });
+    }
+  }, [quiz.state, quiz.result, start.sessionId]);
+
+  const answerStyle = (a: string) => {
+    if (!feedback) return a === selected ? styles.answerSelected : null;
+    if (a === feedback.correctAnswer) return styles.answerCorrect;
+    if (a === selected) return styles.answerWrong;
+    return styles.answerDim;
+  };
+
+  const report = async () => {
+    setReported(question.id);
+    api.reportQuestion(question.id, 'wrong_answer').catch(() => {});
+  };
+
+  const headline = feedback
+    ? feedback.correct ? strings.correct : selected === null ? strings.timeUp : strings.wrong
+    : null;
+
+  return (
+    <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+      <View style={styles.header}>
+        <Text style={styles.progressText}>{`${quiz.index + 1}/${quiz.total}`}</Text>
+        <View style={[styles.timer, quiz.secondsLeft <= 5 && styles.timerLow]}>
+          <Text style={styles.timerText}>{quiz.secondsLeft}</Text>
+        </View>
+      </View>
+      <View style={styles.progressBar}>
+        <View style={[styles.progressFill, { width: `${((quiz.index + (feedback ? 1 : 0)) / quiz.total) * 100}%` }]} />
+      </View>
+
+      {question.imageUrl ? (
+        <View style={styles.flagCard}>
+          <Image source={{ uri: question.imageUrl }} style={styles.flag} contentFit="contain" />
+        </View>
+      ) : null}
+
+      <Text style={styles.question}>{question.text}</Text>
+
+      <View style={styles.answers}>
+        {question.answers.map(a => (
+          <Pressable
+            key={a}
+            accessibilityRole="button"
+            disabled={state !== 'answering'}
+            onPress={() => quiz.choose(a)}
+            style={({ pressed }) => [styles.answer, answerStyle(a), pressed && styles.pressed]}
+          >
+            <Text style={styles.answerText}>{a}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {quiz.error ? <Text style={styles.error}>{quiz.error}</Text> : null}
+
+      {feedback ? (
+        <View style={styles.feedback}>
+          <Text style={[styles.headline, { color: feedback.correct ? colors.success : colors.error }]}>{headline}</Text>
+          {feedback.explanation ? <Text style={styles.explanation}>{feedback.explanation}</Text> : null}
+          <GoldButton
+            title={quiz.index === quiz.total - 1 ? strings.finish : strings.next}
+            onPress={quiz.next}
+            disabled={state === 'finishing'}
+          />
+          <Pressable onPress={report} disabled={reported === question.id} hitSlop={8}>
+            <Text style={styles.report}>{reported === question.id ? strings.reported : strings.report}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flexGrow: 1, paddingHorizontal: 18, gap: 16 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  progressText: { fontFamily: fonts.bold, fontSize: 16, color: colors.textMuted },
+  timer: {
+    width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: colors.goldBorder,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  timerLow: { borderColor: colors.error },
+  timerText: { fontFamily: fonts.black, fontSize: 20, color: colors.goldLight },
+  progressBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+  progressFill: { height: 6, backgroundColor: colors.goldDark },
+  flagCard: { backgroundColor: colors.white, borderRadius: radius.md, padding: 12, alignSelf: 'center' },
+  flag: { width: 220, height: 140 },
+  question: { fontFamily: fonts.black, fontSize: 24, color: colors.white, textAlign: 'center', lineHeight: 34, marginVertical: 8 },
+  answers: { gap: 10 },
+  answer: {
+    paddingVertical: 16, paddingHorizontal: 18, borderRadius: radius.md,
+    borderWidth: 2, borderColor: 'rgba(251,191,36,0.35)', backgroundColor: 'rgba(30,58,138,0.55)',
+  },
+  answerText: { fontFamily: fonts.bold, fontSize: 18, color: colors.goldLight, textAlign: 'center' },
+  answerSelected: { borderColor: colors.goldLight },
+  answerCorrect: { backgroundColor: 'rgba(34,197,94,0.35)', borderColor: colors.success },
+  answerWrong: { backgroundColor: 'rgba(239,68,68,0.35)', borderColor: colors.error },
+  answerDim: { opacity: 0.5 },
+  pressed: { transform: [{ scale: 0.98 }] },
+  feedback: { gap: 12, alignItems: 'stretch' },
+  headline: { fontFamily: fonts.black, fontSize: 22, textAlign: 'center' },
+  explanation: { fontFamily: fonts.regular, fontSize: 15, color: colors.textMuted, textAlign: 'center' },
+  report: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline' },
+  error: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },
+});

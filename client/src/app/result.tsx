@@ -1,0 +1,66 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
+import { ApiError } from '@/api/client';
+import { GoldButton } from '@/components/GoldButton';
+import { startQuizAndGo } from '@/quiz/startQuiz';
+import { quizStore } from '@/quiz/store';
+import { strings } from '@/strings/he';
+import { colors, fonts } from '@/theme';
+
+export default function ResultScreen() {
+  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const entry = quizStore.get(sessionId);
+  const result = entry?.result;
+  const scales = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!result) { router.replace('/'); return; }
+    Animated.stagger(250, scales.map(v => Animated.spring(v, { toValue: 1, useNativeDriver: true, friction: 4 }))).start();
+  }, [result, scales]);
+
+  if (!entry || !result) return null;
+
+  const again = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await startQuizAndGo(entry.body, true);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.userMessage : strings.errorGeneric);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.stars}>
+        {scales.map((v, i) => (
+          <Animated.Text key={i} style={[styles.star, i >= result.stars && styles.starEmpty, { transform: [{ scale: v }] }]}>★</Animated.Text>
+        ))}
+      </View>
+      <Text style={styles.score}>{`${result.correct}/${result.total}`}</Text>
+      <Text style={styles.reward}>{`+${result.diamondsEarned} 💎`}</Text>
+      <Text style={styles.xp}>{`+${result.xpEarned} XP`}</Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <View style={styles.buttons}>
+        <GoldButton title={strings.continue} onPress={() => router.replace('/')} />
+        <GoldButton variant="outline" title={strings.playAgain} onPress={again} disabled={busy} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
+  stars: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  star: { fontSize: 64, color: colors.goldBorder, textShadowColor: colors.goldDark, textShadowRadius: 18 },
+  starEmpty: { color: 'rgba(255,255,255,0.15)', textShadowRadius: 0 },
+  score: { fontFamily: fonts.black, fontSize: 44, color: colors.white },
+  reward: { fontFamily: fonts.black, fontSize: 26, color: colors.goldLight },
+  xp: { fontFamily: fonts.bold, fontSize: 18, color: colors.textMuted },
+  error: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },
+  buttons: { alignSelf: 'stretch', gap: 10, marginTop: 24 },
+});
