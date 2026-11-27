@@ -1,3 +1,9 @@
+import * as SecureStore from 'expo-secure-store';
+
+import { ensureGuest } from '../session';
+
+import { ApiError, api } from '../client';
+
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
@@ -7,10 +13,6 @@ jest.mock('expo-secure-store', () => {
     __store: store,
   };
 });
-
-import * as SecureStore from 'expo-secure-store';
-import { ApiError, api } from '../client';
-import { ensureGuest } from '../session';
 
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
 const json = (status: number, body: unknown) => Promise.resolve({ ok: status < 400, status, json: async () => body } as Response);

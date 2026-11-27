@@ -1,12 +1,12 @@
-import * as SecureStore from 'expo-secure-store';
+import { tokenStorage } from './tokenStorage';
 import { fetchWithTimeout } from './http';
 
 const TOKEN_KEY = 'trivitop_token';
 let inFlight: Promise<string> | null = null;
 
-export const getToken = () => SecureStore.getItemAsync(TOKEN_KEY);
-export const setToken = (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token);
-export const clearToken = () => SecureStore.deleteItemAsync(TOKEN_KEY);
+export const getToken = () => tokenStorage.get(TOKEN_KEY);
+export const setToken = (token: string) => tokenStorage.set(TOKEN_KEY, token);
+export const clearToken = () => tokenStorage.remove(TOKEN_KEY);
 
 async function signUp(): Promise<string> {
   const res = await fetchWithTimeout('/api/auth/guest', { method: 'POST' });

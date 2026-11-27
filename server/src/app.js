@@ -4,6 +4,15 @@ const pool = require('./db');
 const app = express();
 app.use(express.json());
 
+// Bearer-token API without cookies, so a wildcard origin is safe (needed for the web build / dev tools).
+app.use((req, res, next) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
+
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');

@@ -1,13 +1,19 @@
 import { Heebo_400Regular, Heebo_700Bold, Heebo_900Black, useFonts } from '@expo-google-fonts/heebo';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { bgGradient } from '@/theme';
+import { Platform, StyleSheet, View } from 'react-native';
+import { bgGradient, colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+// The navigator paints its own background; make it transparent so the gradient shows through.
+const theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: 'transparent', card: colors.bgTop, primary: colors.goldDark, text: colors.goldLight },
+};
 
 export default function RootLayout() {
   const [loaded] = useFonts({ Heebo_400Regular, Heebo_700Bold, Heebo_900Black });
@@ -16,19 +22,25 @@ export default function RootLayout() {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
 
+  useEffect(() => {
+    if (Platform.OS === 'web') document.documentElement.dir = 'rtl';
+  }, []);
+
   if (!loaded) return null;
 
   return (
-    // direction: 'rtl' keeps the layout right-to-left in Expo Go too, where the
-    // expo-localization forcesRTL build setting may not apply.
-    <View style={styles.root}>
-      <LinearGradient colors={bgGradient} style={StyleSheet.absoluteFill} />
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
-    </View>
+    <ThemeProvider value={theme}>
+      <View style={styles.root}>
+        <LinearGradient colors={bgGradient} style={StyleSheet.absoluteFill} />
+        <StatusBar style="light" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
+      </View>
+    </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, direction: 'rtl' },
+  // direction: 'rtl' keeps native layout right-to-left in Expo Go too, where the
+  // expo-localization forcesRTL build setting may not apply. Web uses <html dir="rtl"> instead.
+  root: { flex: 1, backgroundColor: colors.bgBottom, ...(Platform.OS === 'web' ? null : { direction: 'rtl' as const }) },
 });

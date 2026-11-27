@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { GoldButton } from '@/components/GoldButton';
@@ -12,7 +12,7 @@ export default function ResultScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const entry = quizStore.get(sessionId);
   const result = entry?.result;
-  const scales = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const [scales] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
