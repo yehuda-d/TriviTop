@@ -12,6 +12,13 @@ async function topicIdFor(slug, cache) {
   return cache.get(slug);
 }
 
+function hashFor(q) {
+  const answers = q.source === 'generated' && !q.image_url
+    ? [q.correct_answer, ...q.wrong_answers.map(w => w.text)]
+    : null;
+  return textHash(q.text, q.image_url, answers);
+}
+
 // rows: validated questions plus { topic_slug, source }
 async function insertQuestions(rows) {
   const topicCache = new Map();
@@ -32,7 +39,7 @@ async function insertQuestions(rows) {
        VALUES ($1, 'he', $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (text_hash) DO NOTHING`,
       [topicId, q.difficulty, q.text, q.correct_answer, JSON.stringify(q.wrong_answers), q.explanation || null,
-        q.image_url || null, q.source, textHash(q.text, q.image_url)]
+        q.image_url || null, q.source, hashFor(q)]
     );
     if (res.rowCount) inserted++; else skipped++;
   }

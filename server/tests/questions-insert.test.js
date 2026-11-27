@@ -49,3 +49,17 @@ test('same text with different image_url is inserted twice', async () => {
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM questions');
   expect(rows[0].n).toBe(2);
 });
+
+test('generated questions with the same text but different answers are both inserted', async () => {
+  const mk = (answers) => ({
+    ...validateRawQuestion(base({
+      text: 'איזו מהמדינות הבאות הגדולה ביותר בשטח?',
+      correct_answer: answers[0],
+      wrong_answers: answers.slice(1).map(text => ({ text, closeness: 2 })),
+    })).value,
+    topic_slug: 'geography', source: 'generated',
+  });
+  expect(await insertQuestions([mk(['רוסיה', 'צרפת', 'ישראל', 'מצרים']), mk(['קנדה', 'יפן', 'קפריסין', 'פרו'])]))
+    .toEqual({ inserted: 2, skipped: 0 });
+  expect(await insertQuestions([mk(['רוסיה', 'מצרים', 'ישראל', 'צרפת'])])).toEqual({ inserted: 0, skipped: 1 });
+});
