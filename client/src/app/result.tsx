@@ -4,6 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { GoldButton } from '@/components/GoldButton';
 import { startQuizAndGo } from '@/quiz/startQuiz';
+import { showInterstitial } from '@/ads/ads';
 import { quizStore } from '@/quiz/store';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
@@ -27,6 +28,7 @@ export default function ResultScreen() {
     setBusy(true);
     setError(null);
     try {
+      if (result.interstitial) await showInterstitial();
       await startQuizAndGo(entry.body, true);
     } catch (e) {
       setError(e instanceof ApiError ? e.userMessage : strings.errorGeneric);
@@ -46,7 +48,10 @@ export default function ResultScreen() {
       <Text style={styles.xp}>{`+${result.xpEarned} XP`}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.buttons}>
-        <GoldButton title={strings.continue} onPress={() => router.replace('/')} />
+        <GoldButton
+          title={strings.continue}
+          onPress={async () => { if (result.interstitial) await showInterstitial(); router.replace('/'); }}
+        />
         <GoldButton variant="outline" title={strings.playAgain} onPress={again} disabled={busy} />
       </View>
     </View>

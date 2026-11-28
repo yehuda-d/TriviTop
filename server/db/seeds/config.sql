@@ -6,5 +6,20 @@ INSERT INTO config (key, value) VALUES
   ('free_xp_per_correct', '5'),
   ('free_diamonds_per_correct', '0.5'),
   ('quiz_length', '10'),
-  ('question_seconds', '30')
+  ('question_seconds', '30'),
+  ('hint_cost', '20'),
+  ('skip_cost', '30'),
+  ('reveal_cost', '50'),
+  ('hint_limit', '3'),
+  ('skip_limit', '1'),
+  ('reveal_limit', '1'),
+  ('daily_bonus', '[10,15,20,25,30,40,50]'),
+  ('wheel_extra_spins', '3'),
+  ('wheel_prizes', '[{"type":"diamonds","amount":5,"weight":30},{"type":"diamonds","amount":10,"weight":25},{"type":"diamonds","amount":20,"weight":15},{"type":"hint","amount":1,"weight":15},{"type":"double_xp","minutes":60,"weight":10},{"type":"diamonds","amount":50,"weight":4},{"type":"diamonds","amount":100,"weight":1}]'),
+  ('rewarded_diamonds', '15'),
+  ('rewarded_daily_limit', '20'),
+  ('interstitial_min_levels', '5'),
+  ('interstitial_every', '4'),
+  ('interstitial_min_seconds', '300'),
+  ('products', '{"diamonds_small":{"diamonds":100},"diamonds_medium":{"diamonds":350},"diamonds_large":{"diamonds":900},"no_ads":{"noAds":true}}')
 ON CONFLICT (key) DO NOTHING;

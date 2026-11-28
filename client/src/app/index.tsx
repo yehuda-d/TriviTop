@@ -9,6 +9,8 @@ import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { PathMap } from '@/components/PathMap';
 import { startQuizAndGo } from '@/quiz/startQuiz';
+import { economy, type DailyState } from '@/api/economy';
+import { DailyBonusModal } from '@/components/DailyBonusModal';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
 
@@ -33,7 +35,25 @@ export default function Home() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const [daily, setDaily] = useState<DailyState | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  useFocusEffect(useCallback(() => {
+    load();
+    economy.getDaily().then(setDaily).catch(() => {});
+  }, [load]));
+
+  const claimDaily = async () => {
+    setClaiming(true);
+    try {
+      const r = await economy.claimDaily();
+      setMe(r.user);
+    } catch {
+      // already claimed or offline — just close
+    } finally {
+      setDaily(null);
+      setClaiming(false);
+    }
+  };
 
   const play = async (level: PathLevel) => {
     if (starting) return;
@@ -60,7 +80,9 @@ export default function Home() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
       <View style={styles.topBar}>
-        <DiamondCounter value={me.diamonds} />
+        <Pressable accessibilityLabel={strings.store} onPress={() => router.push('/store')} hitSlop={8}>
+          <DiamondCounter value={me.diamonds} />
+        </Pressable>
         <Text style={styles.logo}>{strings.appName}</Text>
         <Pressable accessibilityLabel={strings.profile} onPress={() => router.push('/profile')} hitSlop={12}>
           <Text style={styles.avatar}>{me.avatar}</Text>
@@ -81,10 +103,11 @@ export default function Home() {
         <View style={styles.grid}>
           <View style={styles.cell}><GoldButton variant="outline" title={`🎯 ${strings.freePlay}`} onPress={() => router.push('/free-play')} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`⚔️ ${strings.duel}`} subtitle={strings.soon} disabled onPress={() => {}} /></View>
-          <View style={styles.cell}><GoldButton variant="outline" title={`🎡 ${strings.wheel}`} subtitle={strings.soon} disabled onPress={() => {}} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" title={`🎡 ${strings.wheel}`} onPress={() => router.push('/wheel')} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`🔄 ${strings.reverse}`} subtitle={strings.soon} disabled onPress={() => {}} /></View>
         </View>
       </View>
+      <DailyBonusModal state={daily} busy={claiming} onClaim={claimDaily} />
     </View>
   );
 }

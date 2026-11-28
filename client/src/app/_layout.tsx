@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { bgGradient, colors } from '@/theme';
+import { recoverPurchases } from '@/store/iap';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -24,6 +25,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS === 'web') document.documentElement.dir = 'rtl';
+    // Recover unfinished purchases / restore "no ads"; harmless if the store is unavailable.
+    recoverPurchases().catch(() => {});
   }, []);
 
   if (!loaded) return null;

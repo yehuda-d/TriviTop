@@ -36,19 +36,21 @@ async function takeFrom(client, { userId, topicId, difficulty, limit, exclude })
   return ids;
 }
 
-async function pickQuestions(client, { userId, topicId = null, difficultyMix, count }) {
+// exclude: ids that must not be picked (e.g. the rest of a quiz when skipping).
+async function pickQuestions(client, { userId, topicId = null, difficultyMix, count, exclude = [] }) {
   const split = splitCount(count, difficultyMix);
   const chosen = [];
+  const excluded = () => [...exclude, ...chosen];
   const shortfall = {};
   for (const d of [1, 2, 3]) {
-    const got = await takeFrom(client, { userId, topicId, difficulty: d, limit: split[d], exclude: chosen });
+    const got = await takeFrom(client, { userId, topicId, difficulty: d, limit: split[d], exclude: excluded() });
     chosen.push(...got);
     shortfall[d] = split[d] - got.length;
   }
   for (const d of [1, 2, 3]) {
     for (const n of NEIGHBOURS[d]) {
       if (shortfall[d] <= 0) break;
-      const got = await takeFrom(client, { userId, topicId, difficulty: n, limit: shortfall[d], exclude: chosen });
+      const got = await takeFrom(client, { userId, topicId, difficulty: n, limit: shortfall[d], exclude: excluded() });
       chosen.push(...got);
       shortfall[d] -= got.length;
     }

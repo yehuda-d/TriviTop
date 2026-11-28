@@ -3,11 +3,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '@/api/client';
+import { api , ApiError } from '@/api/client';
 import { API_URL } from '@/api/http';
-import type { StartQuizResponse } from '@/api/types';
+import type { StartQuizResponse , HelperKind, User } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { quizStore } from '@/quiz/store';
+import { AdCancelledError } from '@/ads/ads';
+import { HelperBar } from '@/components/HelperBar';
+import { usePaywall } from '@/economy/usePaywall';
 import { useQuiz } from '@/quiz/useQuiz';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
@@ -23,6 +26,30 @@ export default function QuizScreen() {
 function Quiz({ start }: { start: StartQuizResponse }) {
   const insets = useSafeAreaInsets();
   const quiz = useQuiz(start);
+  const paywall = usePaywall();
+  const [me, setMe] = useState<User | null>(null);
+  const [helperError, setHelperError] = useState<string | null>(null);
+  useEffect(() => { api.getMe().then(setMe).catch(() => {}); }, []);
+  const costs = start.helperCosts ?? { hint: 20, skip: 30, reveal: 50 };
+  const limits = start.limits ?? { hint: 3, skip: 1, reveal: 1 };
+
+  const onHelper = async (kind: HelperKind) => {
+    if (!me) return;
+    setHelperError(null);
+    quiz.pauseTimer();
+    try {
+      const user = await paywall.pay({
+        cost: costs[kind], purpose: kind, ref: start.sessionId, balance: me.diamonds, tokens: me.freeHints,
+        run: (payWith, rewardId) => quiz.applyHelper(kind, payWith, rewardId),
+      });
+      if (user) setMe(user);
+    } catch (e) {
+      if (e instanceof AdCancelledError) return;
+      setHelperError(e instanceof ApiError ? e.userMessage : strings.adFailed);
+    } finally {
+      quiz.resumeTimer();
+    }
+  };
   const [reported, setReported] = useState<number | null>(null);
   const { question, state, feedback, selected } = quiz;
 
@@ -34,7 +61,11 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   }, [quiz.state, quiz.result, start.sessionId]);
 
   const answerStyle = (a: string) => {
-    if (!feedback) return a === selected ? styles.answerSelected : null;
+    if (!feedback) {
+      if (quiz.removed.includes(a)) return styles.answerRemoved;
+      if (quiz.revealed === a) return styles.answerRevealed;
+      return a === selected ? styles.answerSelected : null;
+    }
     if (a === feedback.correctAnswer) return styles.answerCorrect;
     if (a === selected) return styles.answerWrong;
     return styles.answerDim;
@@ -74,7 +105,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
           <Pressable
             key={a}
             accessibilityRole="button"
-            disabled={state !== 'answering'}
+            disabled={state !== 'answering' || quiz.removed.includes(a)}
             onPress={() => quiz.choose(a)}
             style={({ pressed }) => [styles.answer, answerStyle(a), pressed && styles.pressed]}
           >
@@ -83,7 +114,21 @@ function Quiz({ start }: { start: StartQuizResponse }) {
         ))}
       </View>
 
+      {!feedback ? (
+        <HelperBar
+          costs={costs}
+          limits={limits}
+          used={quiz.used}
+          freeHints={me?.freeHints ?? 0}
+          disabled={state !== 'answering' || !me}
+          hintDisabled={question.answers.length < 4 || quiz.removed.length > 0 || quiz.revealed !== null}
+          onPress={onHelper}
+        />
+      ) : null}
+      {me ? <Text style={styles.balance}>{`💎 ${me.diamonds}`}</Text> : null}
+      {helperError ? <Text style={styles.error}>{helperError}</Text> : null}
       {quiz.error ? <Text style={styles.error}>{quiz.error}</Text> : null}
+      {paywall.modal}
 
       {feedback ? (
         <View style={styles.feedback}>
@@ -128,6 +173,9 @@ const styles = StyleSheet.create({
   answerCorrect: { backgroundColor: 'rgba(34,197,94,0.35)', borderColor: colors.success },
   answerWrong: { backgroundColor: 'rgba(239,68,68,0.35)', borderColor: colors.error },
   answerDim: { opacity: 0.5 },
+  answerRemoved: { opacity: 0.2 },
+  answerRevealed: { borderColor: colors.goldLight, borderWidth: 3, backgroundColor: 'rgba(245,158,11,0.3)' },
+  balance: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBorder, textAlign: 'center' },
   pressed: { transform: [{ scale: 0.98 }] },
   feedback: { gap: 12, alignItems: 'stretch' },
   headline: { fontFamily: fonts.black, fontSize: 22, textAlign: 'center' },

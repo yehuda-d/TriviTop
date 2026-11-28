@@ -33,7 +33,7 @@
   - Extra ad spins per day: `wheel_extra_spins: 3`
   - Wheel prizes: `wheel_prizes: [{type:'diamonds',amount:5,weight:30},{type:'diamonds',amount:10,weight:25},{type:'diamonds',amount:20,weight:15},{type:'hint',amount:1,weight:15},{type:'double_xp',minutes:60,weight:10},{type:'diamonds',amount:50,weight:4},{type:'diamonds',amount:100,weight:1}]`
   - Rewarded ads: `rewarded_diamonds: 15`, `rewarded_daily_limit: 20`
-  - Interstitials: `interstitial_min_levels: 10`, `interstitial_every: 4`, `interstitial_min_seconds: 300`
+  - Interstitials: `interstitial_min_levels: 5`, `interstitial_every: 4`, `interstitial_min_seconds: 300`
   - Store: `products: {diamonds_small:{diamonds:100}, diamonds_medium:{diamonds:350}, diamonds_large:{diamonds:900}, no_ads:{noAds:true}}`
 - "Today" means the Israel calendar date: `(now() AT TIME ZONE 'Asia/Jerusalem')::date`.
 - "Hint" removes 2 wrong answers. It is not available on questions with only 2 answers (reverse mode, later phase).
@@ -300,8 +300,8 @@ docs/phase3-setup.md                  # Hebrew: AdMob, Play products, service ac
   - XP is doubled when `double_xp_until > now`.
 
 - [ ] **Step 1: Write the failing tests:**
-  - A pure table: no-ads gives false; 9 completed levels gives false; the 3rd quiz since the last ad gives false; the 4th gives true; the 4th quiz only 200 seconds after the last ad gives false.
-  - Route level: a user with 10 completed levels finishes 4 quizzes; only the 4th returns `interstitial: true`, and the 5th returns false.
+  - A pure table: no-ads gives false; 4 completed levels gives false; the 3rd quiz since the last ad gives false; the 4th gives true; the 4th quiz only 200 seconds after the last ad gives false.
+  - Route level: a user with 5 completed levels finishes 4 quizzes; only the 4th returns `interstitial: true`, and the 5th returns false.
   - A user with active double XP gets `xpEarned` doubled.
 - [ ] **Step 2: Run** the tests.
   Expected: FAIL.
@@ -529,5 +529,5 @@ docs/phase3-setup.md                  # Hebrew: AdMob, Play products, service ac
   5. Development build and `npx expo start --dev-client`.
   6. Set `ADS_TRUST_CLIENT=true` on Render only while testing with test ads. Remove it before launch.
 - [ ] **Step 2: Deploy and smoke test.** Push, Render deploys, and `curl /api/wheel` with a guest token returns `freeAvailable:true`.
-- [ ] **Step 3: Device check by the user** on the dev build: daily bonus, wheel free and ad spins, hint/skip/reveal by diamonds and by ad, an interstitial after the 4th quiz (after completing 10 levels, or temporarily lower `interstitial_min_levels` in the `config` table), and the store's rewarded diamonds. Purchases and Google sign-in are tested once the Play account and OAuth IDs exist.
+- [ ] **Step 3: Device check by the user** on the dev build: daily bonus, wheel free and ad spins, hint/skip/reveal by diamonds and by ad, an interstitial after the 4th quiz (after completing 5 levels, or temporarily lower `interstitial_min_levels` in the `config` table), and the store's rewarded diamonds. Purchases and Google sign-in are tested once the Play account and OAuth IDs exist.
 - [ ] **Step 4: Commit** `docs: phase 3 setup guide`.

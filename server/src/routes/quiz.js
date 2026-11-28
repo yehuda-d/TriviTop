@@ -6,6 +6,7 @@ const { pickQuestions, publicQuestion, NotEnoughQuestionsError } = require('../s
 const { applyDiamonds } = require('../services/diamonds');
 const { starsFor, pathReward, freeReward } = require('../services/rewards');
 const { loadPath } = require('./path');
+const { shouldShowInterstitial } = require('../services/interstitial');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isPosInt = (v) => Number.isInteger(v) && v > 0;
@@ -60,6 +61,8 @@ router.post('/start', async (req, res) => {
 
   const count = await getConfig('quiz_length');
   const questionSeconds = await getConfig('question_seconds');
+  const helperCosts = { hint: await getConfig('hint_cost'), skip: await getConfig('skip_cost'), reveal: await getConfig('reveal_cost') };
+  const limits = { hint: await getConfig('hint_limit'), skip: await getConfig('skip_limit'), reveal: await getConfig('reveal_limit') };
   try {
     const out = await withTransaction(async (client) => {
       const ids = await pickQuestions(client, { userId: req.user.id, count, ...pickOpts });
@@ -70,7 +73,7 @@ router.post('/start', async (req, res) => {
       );
       const { rows } = await client.query('SELECT * FROM questions WHERE id = ANY($1)', [ids]);
       const byId = new Map(rows.map(r => [r.id, r]));
-      return { sessionId: session.id, questionSeconds, questions: ids.map(id => publicQuestion(byId.get(id))) };
+      return { sessionId: session.id, questionSeconds, helperCosts, limits, questions: ids.map(id => publicQuestion(byId.get(id))) };
     });
     res.status(201).json(out);
   } catch (err) {
@@ -107,7 +110,8 @@ router.post('/:id/answer', async (req, res) => {
 
 router.post('/:id/finish', async (req, res) => {
   const cfg = {};
-  for (const k of ['stars_thresholds', 'path_diamonds_by_stars', 'path_xp_per_correct', 'free_xp_per_correct', 'free_diamonds_per_correct']) {
+  for (const k of ['stars_thresholds', 'path_diamonds_by_stars', 'path_xp_per_correct', 'free_xp_per_correct', 'free_diamonds_per_correct',
+    'interstitial_min_levels', 'interstitial_every', 'interstitial_min_seconds']) {
     cfg[k] = await getConfig(k);
   }
   const out = await withTransaction(async (client) => {
@@ -139,10 +143,24 @@ router.post('/:id/finish', async (req, res) => {
       reward = freeReward({ correct }, cfg);
     }
     if (reward.diamonds > 0) await applyDiamonds(client, req.user.id, reward.diamonds, 'quiz', session.id);
-    const { rows: [user] } = await client.query('UPDATE users SET xp = xp + $2 WHERE id = $1 RETURNING *', [req.user.id, reward.xp]);
+    const { rows: [before] } = await client.query(
+      `SELECT u.no_ads, u.quizzes_since_ad, u.last_interstitial_at, u.double_xp_until > now() AS double_xp,
+         (SELECT count(*)::int FROM user_level_progress p WHERE p.user_id = u.id AND p.stars > 0) AS completed_levels
+       FROM users u WHERE u.id = $1`, [req.user.id]);
+    const xpEarned = before.double_xp ? reward.xp * 2 : reward.xp;
+    const interstitial = shouldShowInterstitial({
+      noAds: before.no_ads, completedLevels: before.completed_levels,
+      quizzesSinceAd: before.quizzes_since_ad, lastInterstitialAt: before.last_interstitial_at,
+    }, cfg);
+    const { rows: [user] } = await client.query(
+      `UPDATE users SET xp = xp + $2,
+         quizzes_since_ad = CASE WHEN $3 THEN 0 ELSE quizzes_since_ad + 1 END,
+         last_interstitial_at = CASE WHEN $3 THEN now() ELSE last_interstitial_at END
+       WHERE id = $1 RETURNING *`, [req.user.id, xpEarned, interstitial]);
     const result = {
       correct, total, stars, prevStars,
-      diamondsEarned: reward.diamonds, xpEarned: reward.xp,
+      diamondsEarned: reward.diamonds, xpEarned,
+      interstitial,
       user: publicUser(user),
     };
     await client.query('UPDATE quiz_sessions SET result = $2, finished_at = now() WHERE id = $1', [session.id, JSON.stringify(result)]);

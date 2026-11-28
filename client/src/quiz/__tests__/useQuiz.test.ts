@@ -75,3 +75,60 @@ test('timer keeps running while the app is backgrounded (deadline-based)', async
   await act(async () => { jest.advanceTimersByTime(1_000); });
   expect(result.current.secondsLeft).toBe(9);
 });
+
+jest.mock('@/api/economy', () => ({
+  economy: {
+    hint: jest.fn(async () => ({ removed: ['ב', 'ג'], user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 80, xp: 0 } })),
+    skip: jest.fn(async () => ({ replacement: { id: 99, text: 'חדשה', answers: ['1', '2', '3', '4'], imageUrl: null }, user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 50, xp: 0 } })),
+    reveal: jest.fn(async () => ({ correctAnswer: 'א', user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 0, xp: 0 } })),
+  },
+}));
+jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${Math.random()}` }));
+const { economy } = jest.requireMock('@/api/economy');
+
+test('hint stores removed answers; a double tap sends one request', async () => {
+  const { result } = await renderHook(() => useQuiz(start));
+  let user;
+  await act(async () => {
+    const a = result.current.applyHelper('hint', 'diamonds');
+    const b = result.current.applyHelper('hint', 'diamonds');
+    [user] = await Promise.all([a, b]);
+  });
+  expect(economy.hint).toHaveBeenCalledTimes(1);
+  expect(economy.hint.mock.calls[0][1]).toMatchObject({ questionId: 1, payWith: 'diamonds' });
+  expect(result.current.removed).toEqual(['ב', 'ג']);
+  expect(result.current.used.hint).toBe(1);
+  expect(user).toMatchObject({ diamonds: 80 });
+});
+
+test('skip swaps the current question in place; reveal marks the answer', async () => {
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { await result.current.applyHelper('skip', 'diamonds'); });
+  expect(result.current.question.id).toBe(99);
+  expect(result.current.index).toBe(0);
+  await act(async () => { await result.current.applyHelper('reveal', 'diamonds'); });
+  expect(result.current.revealed).toBe('א');
+});
+
+test('a failed helper call is retried with the same requestId', async () => {
+  economy.hint.mockRejectedValueOnce(new Error('network'));
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { await result.current.applyHelper('hint', 'diamonds').catch(() => {}); });
+  await act(async () => { await result.current.applyHelper('hint', 'diamonds'); });
+  const ids = economy.hint.mock.calls.slice(-2).map((c: [string, { requestId: string }]) => c[1].requestId);
+  expect(ids[0]).toBe(ids[1]);
+});
+
+test('the timer pauses (e.g. during an ad) and a skip restarts it for the new question', async () => {
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { result.current.pauseTimer(); });
+  await act(async () => { jest.advanceTimersByTime(60_000); });
+  expect(result.current.state).toBe('answering');
+  await act(async () => { result.current.resumeTimer(); });
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  expect(result.current.secondsLeft).toBe(29);
+  await act(async () => { jest.advanceTimersByTime(20_000); });
+  await act(async () => { await result.current.applyHelper('skip', 'diamonds'); });
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  expect(result.current.secondsLeft).toBe(29);
+});
