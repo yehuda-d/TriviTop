@@ -22,6 +22,7 @@ beforeEach(async () => {
   auth = { Authorization: `Bearer ${token}` };
   jest.spyOn(ssv, 'getKeys').mockResolvedValue(keys);
   delete process.env.ADS_TRUST_CLIENT;
+  process.env.ADMOB_REWARDED_AD_UNITS = 'ca-app-pub-1/42';
 });
 afterEach(() => jest.restoreAllMocks());
 afterAll(closeDb);
@@ -37,7 +38,7 @@ test('verifySsv accepts a valid signature and rejects a tampered query', async (
 test('SSV callback grants the reward once per transaction', async () => {
   const { body: { rewardId, granted } } = await intent();
   expect(granted).toBe(false);
-  const q = signedQuery({ custom_data: rewardId, transaction_id: 'tx-1', user_id: String(user.id) });
+  const q = signedQuery({ ad_unit: '42', custom_data: rewardId, transaction_id: 'tx-1', user_id: String(user.id) });
   expect((await request(app).get(`/api/ads/ssv?${q}`)).status).toBe(200);
   expect((await request(app).get(`/api/ads/ssv?${q}`)).status).toBe(200);
   const { rows } = await pool.query('SELECT status FROM ad_rewards WHERE id = $1', [rewardId]);

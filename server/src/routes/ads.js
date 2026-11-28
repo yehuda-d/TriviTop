@@ -13,8 +13,10 @@ const router = Router();
 router.get('/ssv', async (req, res) => {
   const raw = req.originalUrl.split('?')[1] || '';
   try {
-    const { customData, transactionId } = await ssv.verifySsv(raw);
-    const ok = await grantReward(pool, customData, transactionId);
+    const { adUnit, customData, transactionId } = await ssv.verifySsv(raw);
+    if (!ssv.isOurAdUnit(adUnit)) return res.status(400).end();
+    const limit = await getConfig('rewarded_daily_limit');
+    const ok = await withTransaction(client => grantReward(client, customData, transactionId, limit));
     return res.status(ok ? 200 : 400).end();
   } catch (err) {
     return res.status(400).end();
@@ -27,7 +29,8 @@ router.post('/intent', async (req, res) => {
   const { purpose, ref } = req.body || {};
   if (!PURPOSES.includes(purpose)) return res.status(400).json({ error: 'invalid_request' });
   try {
-    res.status(201).json(await createIntent(pool, req.user, purpose, ref == null ? null : String(ref)));
+    const limit = await getConfig('rewarded_daily_limit');
+    res.status(201).json(await withTransaction(client => createIntent(client, req.user, purpose, ref == null ? null : String(ref), limit)));
   } catch (err) {
     if (err instanceof DailyLimitError) return res.status(429).json({ error: 'daily_limit' });
     throw err;

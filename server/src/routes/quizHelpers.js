@@ -19,7 +19,8 @@ const KINDS = {
 };
 
 async function performHint(client, session, question) {
-  if (session.hinted[question.id]) throw new HelperError(409, 'already_hinted');
+  // Already paid for this question (e.g. the first response was lost): return it again, free.
+  if (session.hinted[question.id]) return { removed: session.hinted[question.id], alreadyPaid: true };
   const removed = shuffle(question.wrong_answers.map(w => w.text)).slice(0, 2);
   await client.query('UPDATE quiz_sessions SET hinted = hinted || $2::jsonb WHERE id = $1',
     [session.id, JSON.stringify({ [question.id]: removed })]);
@@ -43,7 +44,7 @@ async function performSkip(client, session, question, userId) {
 }
 
 async function performReveal(client, session, question) {
-  if (session.revealed.includes(question.id)) throw new HelperError(409, 'already_revealed');
+  if (session.revealed.includes(question.id)) return { correctAnswer: question.correct_answer, alreadyPaid: true };
   await client.query('UPDATE quiz_sessions SET revealed = array_append(revealed, $2) WHERE id = $1', [session.id, question.id]);
   return { correctAnswer: question.correct_answer };
 }
@@ -74,10 +75,15 @@ for (const kind of Object.keys(KINDS)) {
         if (session.result) throw new HelperError(400, 'session_finished');
         if (!session.question_ids.includes(questionId)) throw new HelperError(400, 'question_not_in_session');
         if (session.answers[questionId]) throw new HelperError(400, 'already_answered');
-        if (session[rules.usedCol] >= limit) throw new HelperError(409, 'limit_reached');
         const { rows: [question] } = await client.query('SELECT * FROM questions WHERE id = $1', [questionId]);
+        const alreadyHelped = (kind === 'hint' && session.hinted[questionId]) || (kind === 'reveal' && session.revealed.includes(questionId));
+        if (!alreadyHelped && session[rules.usedCol] >= limit) throw new HelperError(409, 'limit_reached');
 
-        const result = await PERFORM[kind](client, session, question, req.user.id);
+        const { alreadyPaid, ...result } = await PERFORM[kind](client, session, question, req.user.id);
+        if (alreadyPaid) {
+          const { rows: [u] } = await client.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
+          return { ...result, user: publicUser(u) };
+        }
         const user = await payForAction(client, req.user, { cost, payWith, rewardId, purpose: kind, ref: session.id });
         const out = { ...result, user: publicUser(user) };
         await client.query(

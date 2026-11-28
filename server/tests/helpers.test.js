@@ -44,11 +44,12 @@ test('hint limit is 3 per quiz and one per question', async () => {
   expect(fourth.body.error).toBe('limit_reached');
 });
 
-test('a second hint on the same question is refused', async () => {
-  await post('hint', { questionId: questions[0].id, payWith: 'diamonds', requestId: reqId() });
+test('a second hint on the same question returns the first one, free', async () => {
+  const first = await post('hint', { questionId: questions[0].id, payWith: 'diamonds', requestId: reqId() });
   const again = await post('hint', { questionId: questions[0].id, payWith: 'diamonds', requestId: reqId() });
-  expect(again.status).toBe(409);
-  expect(again.body.error).toBe('already_hinted');
+  expect(again.status).toBe(200);
+  expect(again.body.removed).toEqual(first.body.removed);
+  expect(await diamonds()).toBe(180);
 });
 
 test('insufficient diamonds returns 402 and charges nothing', async () => {
@@ -97,6 +98,7 @@ test('reveal returns the correct answer, charges 50, once per quiz', async () =>
   expect(res.body.correctAnswer).toBe('נכון');
   expect(await diamonds()).toBe(150);
   expect((await post('reveal', { questionId: questions[1].id, payWith: 'diamonds', requestId: reqId() })).status).toBe(409);
+  expect(await diamonds()).toBe(150);
 });
 
 test('helpers are refused on an answered question', async () => {

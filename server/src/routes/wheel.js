@@ -8,11 +8,10 @@ const { payForAction, PaymentError } = require('../services/payment');
 const { pickPrize, publicPrize } = require('../services/wheel');
 const { TODAY_IL, dateIL } = require('../services/israelDate');
 
-async function availability(client, userId) {
+async function availability(client, userId, extra) {
   const { rows: [r] } = await client.query(
     `SELECT count(*) FILTER (WHERE kind = 'free')::int AS free, count(*) FILTER (WHERE kind = 'ad')::int AS ad
      FROM wheel_spins WHERE user_id = $1 AND ${dateIL('created_at')} = ${TODAY_IL}`, [userId]);
-  const extra = await getConfig('wheel_extra_spins');
   return { freeAvailable: r.free === 0, extraSpinsLeft: Math.max(0, extra - r.ad) };
 }
 
@@ -31,17 +30,18 @@ router.use(requireUser);
 
 router.get('/', async (req, res) => {
   const prizes = (await getConfig('wheel_prizes')).map(publicPrize);
-  res.json({ ...(await availability(pool, req.user.id)), prizes });
+  res.json({ ...(await availability(pool, req.user.id, await getConfig('wheel_extra_spins'))), prizes });
 });
 
 router.post('/spin', async (req, res) => {
   const { payWith, rewardId } = req.body || {};
   if (!['free', 'ad'].includes(payWith)) return res.status(400).json({ error: 'invalid_request' });
   const prizes = await getConfig('wheel_prizes');
+  const extra = await getConfig('wheel_extra_spins');
   try {
     const out = await withTransaction(async (client) => {
       await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
-      const avail = await availability(client, req.user.id);
+      const avail = await availability(client, req.user.id, extra);
       if (payWith === 'free' && !avail.freeAvailable) return { status: 409, body: { error: 'no_free_spin' } };
       if (payWith === 'ad' && avail.extraSpinsLeft === 0) return { status: 409, body: { error: 'no_spins_left' } };
       if (payWith === 'ad') await payForAction(client, req.user, { payWith: 'ad', rewardId, purpose: 'wheel' });

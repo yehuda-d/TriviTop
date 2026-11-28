@@ -23,23 +23,24 @@ function dailyState({ daily_streak, last_claim }, today, bonus) {
   return { available: true, streakDay: day, amount: bonus[day - 1] };
 }
 
-async function loadState(client, userId, lock = false) {
+async function loadState(client, userId, bonus, lock = false) {
   const { rows: [r] } = await client.query(
     `SELECT daily_streak, to_char(last_daily_claim, 'YYYY-MM-DD') AS last_claim, to_char(${TODAY_IL}, 'YYYY-MM-DD') AS today
      FROM users WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`, [userId]);
-  return { state: dailyState(r, r.today, await getConfig('daily_bonus')), today: r.today };
+  return { state: dailyState(r, r.today, bonus), today: r.today };
 }
 
 const router = Router();
 router.use(requireUser);
 
 router.get('/', async (req, res) => {
-  res.json((await loadState(pool, req.user.id)).state);
+  res.json((await loadState(pool, req.user.id, await getConfig('daily_bonus'))).state);
 });
 
 router.post('/claim', async (req, res) => {
+  const bonus = await getConfig('daily_bonus');
   const out = await withTransaction(async (client) => {
-    const { state, today } = await loadState(client, req.user.id, true);
+    const { state, today } = await loadState(client, req.user.id, bonus, true);
     if (!state.available) return null;
     await client.query('UPDATE users SET daily_streak = $2, last_daily_claim = $3 WHERE id = $1', [req.user.id, state.streakDay, today]);
     await applyDiamonds(client, req.user.id, state.amount, 'daily', today);
