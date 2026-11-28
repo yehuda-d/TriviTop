@@ -6,7 +6,7 @@ const router = Router();
 router.use(requireUser);
 
 router.get('/', (req, res) => {
-  res.json(publicUser(req.user));
+  res.json({ ...publicUser(req.user), linked: Boolean(req.user.google_id) });
 });
 
 router.patch('/', async (req, res) => {
