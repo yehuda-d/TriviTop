@@ -30,6 +30,7 @@ app.use('/api/path', require('./routes/path'));
 
 app.use('/api/quiz', require('./routes/quiz'));
 app.use('/api/quiz', require('./routes/quizHelpers'));
+app.use('/api/store', require('./routes/store'));
 app.use('/api/wheel', require('./routes/wheel'));
 app.use('/api/daily', require('./routes/daily'));
 app.use('/api/ads', require('./routes/ads'));
