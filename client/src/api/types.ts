@@ -21,6 +21,6 @@ export type StartQuizResponse = {
 export type AnswerResponse = { correct: boolean; correctAnswer: string; explanation: string | null };
 export type FinishResponse = {
   correct: number; total: number; stars: number; prevStars: number;
-  diamondsEarned: number; xpEarned: number; user: User;
+  diamondsEarned: number; xpEarned: number; user: User; interstitial?: boolean;
 };
 export type ReportReason = 'wrong_answer' | 'unclear';
