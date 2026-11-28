@@ -10,12 +10,19 @@
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com",
+        "EXPO_PUBLIC_ADS_TRUST_CLIENT": "true"
+      }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com"
+      }
     }
   },
   "submit": {

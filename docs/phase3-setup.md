@@ -26,7 +26,10 @@ npx eas-cli@latest build -p android --profile development
 כשמשתמשים בפרסומות בדיקה, Google לא שולחת לשרת אישור צפייה (SSV). כדי שאפשר יהיה לבדוק בכל זאת:
 
 1. **ב-Render:** נכנסים לשירות **trivitop**, ואז **Environment**, ומוסיפים `ADS_TRUST_CLIENT` = `true`.
-2. **ב-EAS** (לגרסאות בדיקה): מוסיפים `EXPO_PUBLIC_ADS_TRUST_CLIENT` = `true` בפרופיל ה-build הרלוונטי בקובץ `client/eas.json`, בתוך `env`.
+2. **באפליקציה:**
+   - גרסת הפיתוח (עם המחשב): הקובץ `client/.env.local` מכיל `EXPO_PUBLIC_ADS_TRUST_CLIENT=true` (כבר קיים, לא עולה לגיטהב).
+   - APK לחברים (`preview`): ההגדרה כבר נמצאת ב-`client/eas.json` תחת `preview` → `env`.
+   - גרסת החנות (`production`): **אסור** שתהיה שם ההגדרה הזו.
 
 ⚠️ **לפני ההשקה חובה למחוק את שני המשתנים האלה.** אחרת אפשר לקבל יהלומים בלי לצפות בפרסומת.
 
