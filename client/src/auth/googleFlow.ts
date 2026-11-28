@@ -5,7 +5,7 @@ import type { User } from '@/api/types';
 
 type Deps = {
   getIdToken: () => Promise<string | null>;
-  choose: (other: OtherProfile) => Promise<'current' | 'other'>;
+  choose: (other: OtherProfile) => Promise<'current' | 'other' | 'cancel'>;
 };
 
 export type LinkResult = { kind: 'linked' | 'switched'; user: User } | null;
@@ -20,6 +20,7 @@ export async function linkGoogleAccount({ getIdToken, choose }: Deps): Promise<L
   } catch (e) {
     if (!(e instanceof ApiError && e.code === 'google_conflict')) throw e;
     const keep = await choose((e.data as { other: OtherProfile }).other);
+    if (keep === 'cancel') return null;
     const res = await economy.resolveGoogle(idToken, keep);
     if (keep === 'other' && res.token) {
       await setToken(res.token);

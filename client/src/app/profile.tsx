@@ -24,7 +24,7 @@ export default function Profile() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<OtherProfile | null>(null);
-  const conflictResolver = useRef<((k: 'current' | 'other') => void) | null>(null);
+  const conflictResolver = useRef<((k: 'current' | 'other' | 'cancel') => void) | null>(null);
 
   const signInGoogle = async () => {
     setStatus(null);
@@ -40,7 +40,7 @@ export default function Profile() {
       setStatus({ ok: false, text: e instanceof ApiError ? e.userMessage : strings.errorGeneric });
     }
   };
-  const onConflictChoice = (keep: 'current' | 'other') => {
+  const onConflictChoice = (keep: 'current' | 'other' | 'cancel') => {
     setConflict(null);
     conflictResolver.current?.(keep);
     conflictResolver.current = null;

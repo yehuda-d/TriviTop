@@ -7,7 +7,8 @@ import { economy, type StoreProduct } from '@/api/economy';
 import type { User } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { buy, getStoreItems } from '@/store/iap';
+import { retryUntilVerified } from '@/economy/retry';
+import { buy, getStoreItems, recoverPurchases } from '@/store/iap';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 
@@ -26,6 +27,7 @@ export default function Store() {
   useEffect(() => {
     api.getMe().then(setMe).catch(() => {});
     economy.getProducts().then(setProducts).catch(() => {});
+    recoverPurchases().then((u) => { if (u) setMe(u); }).catch(() => {});
     getStoreItems()
       .then((items) => {
         if (!items.length) throw new Error('no products');
@@ -38,8 +40,9 @@ export default function Store() {
     setBusy(true);
     setMessage(null);
     try {
-      setMe(await buy(productId));
-      setMessage({ ok: true, text: strings.purchased });
+      const { user, granted } = await buy(productId);
+      setMe(user);
+      if (granted) setMessage({ ok: true, text: strings.purchased });
     } catch (e) {
       if (e instanceof ApiError) setMessage({ ok: false, text: e.userMessage });
     } finally {
@@ -52,15 +55,7 @@ export default function Store() {
     setMessage(null);
     try {
       const rewardId = await showRewarded('diamonds');
-      for (let i = 0; ; i++) {
-        try {
-          setMe((await economy.rewardDiamonds(rewardId)).user);
-          break;
-        } catch (e) {
-          if (!(e instanceof ApiError && e.code === 'ad_not_verified') || i >= 4) throw e;
-          await new Promise(r => setTimeout(r, 1500));
-        }
-      }
+      setMe((await retryUntilVerified(() => economy.rewardDiamonds(rewardId))).user);
     } catch (e) {
       if (!(e instanceof AdCancelledError)) setMessage({ ok: false, text: e instanceof ApiError ? e.userMessage : strings.adFailed });
     } finally {

@@ -8,6 +8,7 @@ import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Wheel } from '@/components/Wheel';
+import { retryUntilVerified } from '@/economy/retry';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
 
@@ -36,11 +37,12 @@ export default function WheelScreen() {
     setWon(null);
     try {
       const rewardId = payWith === 'ad' ? await showRewarded('wheel') : undefined;
-      const res = await economy.spin(payWith, rewardId);
+      const res = await retryUntilVerified(() => economy.spin(payWith, rewardId));
       setPending(res.prize);
       setTarget(res.index);
     } catch (e) {
       setBusy(false);
+      fetchState();
       if (e instanceof AdCancelledError) return;
       setError(e instanceof ApiError ? e.userMessage : strings.adFailed);
     }

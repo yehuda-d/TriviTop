@@ -5,7 +5,7 @@ import { colors, fonts, radius } from '@/theme';
 import { GoldButton } from './GoldButton';
 
 type Profile = { nickname: string; avatar: string; diamonds: number; xp: number };
-type Props = { current: Profile | null; other: OtherProfile | null; onChoose: (keep: 'current' | 'other') => void };
+type Props = { current: Profile | null; other: OtherProfile | null; onChoose: (keep: 'current' | 'other' | 'cancel') => void };
 
 function ProfileCard({ p, label }: { p: Profile; label: string }) {
   return (
@@ -20,7 +20,7 @@ function ProfileCard({ p, label }: { p: Profile; label: string }) {
 
 export function GoogleConflictModal({ current, other, onChoose }: Props) {
   return (
-    <Modal visible={!!other} transparent animationType="fade" onRequestClose={() => onChoose('current')}>
+    <Modal visible={!!other} transparent animationType="fade" onRequestClose={() => onChoose('cancel')}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title}>{strings.googleConflictTitle}</Text>
@@ -30,6 +30,7 @@ export function GoogleConflictModal({ current, other, onChoose }: Props) {
           </View>
           <GoldButton title={strings.switchToSaved} onPress={() => onChoose('other')} />
           <GoldButton variant="outline" title={strings.keepCurrent} onPress={() => onChoose('current')} />
+          <GoldButton variant="outline" title={strings.cancel} onPress={() => onChoose('cancel')} />
         </View>
       </View>
     </Modal>

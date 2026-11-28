@@ -32,6 +32,9 @@ export function useQuiz(start: StartQuizResponse) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [used, setUsed] = useState<Record<HelperKind, number>>({ hint: 0, skip: 0, reveal: 0 });
   const helperBusyRef = useRef(false);
+  // One requestId per (helper, question) until it succeeds, so a retry after a lost response is free.
+  const requestIdsRef = useRef(new Map<string, string>());
+  const pausedRef = useRef<number | null>(null); // ms left while paused (paywall / rewarded ad)
 
   const submit = useCallback(async (answer: string | null) => {
     if (stateRef.current !== 'answering') return;
@@ -94,7 +97,10 @@ export function useQuiz(start: StartQuizResponse) {
 
   useEffect(() => {
     if (state !== 'answering') return;
-    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    const tick = () => {
+      if (pausedRef.current !== null) return;
+      setSecondsLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    };
     const timer = setInterval(tick, 250);
     const sub = AppState.addEventListener('change', s => { if (s === 'active') tick(); });
     return () => { clearInterval(timer); sub.remove(); };
@@ -112,7 +118,9 @@ export function useQuiz(start: StartQuizResponse) {
     if (helperBusyRef.current || stateRef.current !== 'answering') return undefined;
     helperBusyRef.current = true;
     const i = indexRef.current;
-    const body = { questionId: questionsRef.current[i].id, payWith, rewardId, requestId: Crypto.randomUUID() };
+    const key = `${kind}:${questionsRef.current[i].id}`;
+    if (!requestIdsRef.current.has(key)) requestIdsRef.current.set(key, Crypto.randomUUID());
+    const body = { questionId: questionsRef.current[i].id, payWith, rewardId, requestId: requestIdsRef.current.get(key)! };
     try {
       if (kind === 'hint') {
         const r = await economy.hint(start.sessionId, body);
@@ -122,6 +130,11 @@ export function useQuiz(start: StartQuizResponse) {
       }
       if (kind === 'skip') {
         const r = await economy.skip(start.sessionId, body);
+        requestIdsRef.current.delete(key);
+        // fresh question → fresh clock
+        deadlineRef.current = Date.now() + start.questionSeconds * 1000;
+        if (pausedRef.current !== null) pausedRef.current = start.questionSeconds * 1000;
+        setSecondsLeft(start.questionSeconds);
         questionsRef.current = questionsRef.current.map((q, j) => (j === i ? r.replacement : q));
         setQuestions(questionsRef.current);
         setRemoved([]);
@@ -136,10 +149,20 @@ export function useQuiz(start: StartQuizResponse) {
     } finally {
       helperBusyRef.current = false;
     }
-  }, [start.sessionId]);
+  }, [start.sessionId, start.questionSeconds]);
+
+  // Freeze the clock while the player is in the paywall or watching a rewarded ad.
+  const pauseTimer = useCallback(() => {
+    if (pausedRef.current === null) pausedRef.current = Math.max(0, deadlineRef.current - Date.now());
+  }, []);
+  const resumeTimer = useCallback(() => {
+    if (pausedRef.current === null) return;
+    deadlineRef.current = Date.now() + pausedRef.current;
+    pausedRef.current = null;
+  }, []);
 
   return {
     question, index, total, secondsLeft, state, selected, feedback, result, error,
-    removed, revealed, used, choose: submit, next, applyHelper,
+    removed, revealed, used, choose: submit, next, applyHelper, pauseTimer, resumeTimer,
   };
 }

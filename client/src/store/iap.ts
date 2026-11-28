@@ -21,7 +21,7 @@ export async function getStoreItems(): Promise<{ productId: string; price: strin
 
 // Purchase → server verification → finishTransaction. If verification fails the transaction is left
 // unfinished, so Google Play refunds it automatically when it is never acknowledged.
-export async function buy(productId: string): Promise<User> {
+export async function buy(productId: string): Promise<{ user: User; granted: boolean }> {
   await ensureConnection();
   const purchase = await new Promise<Purchase>((resolve, reject) => {
     const ok = purchaseUpdatedListener((p) => {
@@ -34,17 +34,29 @@ export async function buy(productId: string): Promise<User> {
       ok.remove(); err.remove(); reject(e);
     });
   });
-  const { user } = await economy.verifyPurchase(productId, tokenOf(purchase));
+  const { user, granted } = await economy.verifyPurchase(productId, tokenOf(purchase));
   await finishTransaction({ purchase, isConsumable: !NON_CONSUMABLE.has(productId) });
-  return user;
+  return { user, granted };
 }
 
-// Restores "no ads" after reinstalling / on a new guest account.
-export async function restore(): Promise<User | null> {
+// Recovers purchases left unfinished (verification failed / response lost / app killed) and restores
+// "no ads" after reinstall. Each purchase is verified on the server (idempotent) before finishing it;
+// failures are left for the next attempt. Returns the latest user, or null if nothing was processed.
+export async function recoverPurchases(): Promise<User | null> {
   await ensureConnection();
   const owned = (await getAvailablePurchases()) ?? [];
-  const noAds = owned.find(p => p.productId === 'no_ads');
-  if (!noAds) return null;
-  const { user } = await economy.verifyPurchase('no_ads', tokenOf(noAds));
-  return user;
+  let latest: User | null = null;
+  for (const purchase of owned) {
+    if (!(PRODUCT_IDS as readonly string[]).includes(purchase.productId)) continue;
+    try {
+      const { user } = await economy.verifyPurchase(purchase.productId, tokenOf(purchase));
+      await finishTransaction({ purchase, isConsumable: !NON_CONSUMABLE.has(purchase.productId) });
+      latest = user;
+    } catch {
+      // keep it for the next launch / store visit
+    }
+  }
+  return latest;
 }
+
+export const restore = recoverPurchases;

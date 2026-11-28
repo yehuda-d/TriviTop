@@ -109,3 +109,26 @@ test('skip swaps the current question in place; reveal marks the answer', async 
   await act(async () => { await result.current.applyHelper('reveal', 'diamonds'); });
   expect(result.current.revealed).toBe('א');
 });
+
+test('a failed helper call is retried with the same requestId', async () => {
+  economy.hint.mockRejectedValueOnce(new Error('network'));
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { await result.current.applyHelper('hint', 'diamonds').catch(() => {}); });
+  await act(async () => { await result.current.applyHelper('hint', 'diamonds'); });
+  const ids = economy.hint.mock.calls.slice(-2).map((c: [string, { requestId: string }]) => c[1].requestId);
+  expect(ids[0]).toBe(ids[1]);
+});
+
+test('the timer pauses (e.g. during an ad) and a skip restarts it for the new question', async () => {
+  const { result } = await renderHook(() => useQuiz(start));
+  await act(async () => { result.current.pauseTimer(); });
+  await act(async () => { jest.advanceTimersByTime(60_000); });
+  expect(result.current.state).toBe('answering');
+  await act(async () => { result.current.resumeTimer(); });
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  expect(result.current.secondsLeft).toBe(29);
+  await act(async () => { jest.advanceTimersByTime(20_000); });
+  await act(async () => { await result.current.applyHelper('skip', 'diamonds'); });
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  expect(result.current.secondsLeft).toBe(29);
+});

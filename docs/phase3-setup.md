@@ -35,7 +35,7 @@ npx eas-cli@latest build -p android --profile development
 1. ב-https://admob.google.com לוחצים **Apps**, ואז **Add app**, ובוחרים **Android**. אם האפליקציה עוד לא בחנות, עונים **No**.
 2. מעתיקים את **App ID** (נראה כמו `ca-app-pub-XXXX~YYYY`) ושולחים לי אותו. אני אעדכן את `app.json`.
 3. יוצרים שתי **Ad units**:
-   - **Rewarded**: בהגדרות שלה מפעילים **Server-side verification** ומכניסים את ה-URL:
+   - **Rewarded**: בהגדרות שלה מפעילים **Server-side verification** ומכניסים את ה-URL (ובנוסף ב-Render מוסיפים `ADMOB_REWARDED_AD_UNITS` עם ה-ID של יחידה זו — בלעדיו השרת דוחה את כל האישורים):
      `https://trivitop.onrender.com/api/ads/ssv`
    - **Interstitial**.
 4. שולחים לי את שני ה-Ad unit IDs (נראים כמו `ca-app-pub-XXXX/ZZZZ`). אני אכניס אותם לבנייה.
@@ -84,5 +84,6 @@ npx eas-cli@latest build -p android --profile development
 | Render | `ADS_TRUST_CLIENT=true` | רק בבדיקות. למחוק לפני ההשקה |
 | Render | `GOOGLE_PLAY_SERVICE_ACCOUNT` | שלב 4 |
 | Render | `GOOGLE_WEB_CLIENT_ID` | שלב 5 |
+| Render | `ADMOB_REWARDED_AD_UNITS` | שלב 2 (ה-ID של יחידת ה-Rewarded) |
 | EAS / בנייה | `EXPO_PUBLIC_ADMOB_REWARDED_ID`, `EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID` | שלב 2 |
 | EAS / בנייה | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | שלב 5 |

@@ -37,3 +37,11 @@ test('conflict: keeping the current profile does not touch the token', async () 
 test('cancelled sign-in returns null', async () => {
   expect(await linkGoogleAccount({ getIdToken: async () => null, choose: jest.fn() })).toBeNull();
 });
+
+test('conflict: cancelling (back button) resolves nothing', async () => {
+  economy.linkGoogle.mockRejectedValue(new ApiError(409, 'x', 'google_conflict', { error: 'google_conflict', other }));
+  economy.resolveGoogle.mockClear();
+  const r = await linkGoogleAccount({ getIdToken: async () => 'tok', choose: async () => 'cancel' });
+  expect(r).toBeNull();
+  expect(economy.resolveGoogle).not.toHaveBeenCalled();
+});

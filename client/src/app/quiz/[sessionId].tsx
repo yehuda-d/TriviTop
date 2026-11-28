@@ -36,6 +36,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   const onHelper = async (kind: HelperKind) => {
     if (!me) return;
     setHelperError(null);
+    quiz.pauseTimer();
     try {
       const user = await paywall.pay({
         cost: costs[kind], purpose: kind, ref: start.sessionId, balance: me.diamonds, tokens: me.freeHints,
@@ -45,6 +46,8 @@ function Quiz({ start }: { start: StartQuizResponse }) {
     } catch (e) {
       if (e instanceof AdCancelledError) return;
       setHelperError(e instanceof ApiError ? e.userMessage : strings.adFailed);
+    } finally {
+      quiz.resumeTimer();
     }
   };
   const [reported, setReported] = useState<number | null>(null);
