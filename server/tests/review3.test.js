@@ -39,14 +39,19 @@ test('SSV grants stop at the daily limit even with many pending intents', async 
   expect(results.filter(Boolean)).toHaveLength(20);
 });
 
-test('SSV ignores fields appended after the signature and requires our ad unit', async () => {
+test('SSV acknowledges signed callbacks but grants only for our ad unit and signed fields', async () => {
   const { body: { rewardId } } = await request(app).post('/api/ads/intent').set(auth).send({ purpose: 'hint' });
+  const status = async () => (await pool.query('SELECT status FROM ad_rewards WHERE id = $1', [rewardId])).rows[0].status;
+  // Validly signed callbacks are acknowledged (200, as Google expects) but only ours grant a reward.
   const noData = sign({ ad_unit: '2222', transaction_id: 't1' });
-  expect((await request(app).get(`/api/ads/ssv?${noData}&custom_data=${rewardId}`)).status).toBe(400);
+  expect((await request(app).get(`/api/ads/ssv?${noData}&custom_data=${rewardId}`)).status).toBe(200);
   const foreign = sign({ ad_unit: '9999', custom_data: rewardId, transaction_id: 't2' });
-  expect((await request(app).get(`/api/ads/ssv?${foreign}`)).status).toBe(400);
+  expect((await request(app).get(`/api/ads/ssv?${foreign}`)).status).toBe(200);
+  expect(await status()).toBe('pending');
   const ok = sign({ ad_unit: '2222', custom_data: rewardId, transaction_id: 't3' });
   expect((await request(app).get(`/api/ads/ssv?${ok}`)).status).toBe(200);
+  expect(await status()).toBe('granted');
+  expect((await request(app).get(`/api/ads/ssv?${ok.replace('t3', 't4')}`)).status).toBe(400);
 });
 
 describe('helper retries with a new requestId', () => {

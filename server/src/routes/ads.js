@@ -10,17 +10,21 @@ const { withTransaction } = require('../services/tx');
 const router = Router();
 
 // Called by Google (AdMob server-side verification) — public, authenticated by signature.
+// Any validly signed callback is acknowledged with 200 (Google retries / AdMob "Verify URL" expects it);
+// a reward is granted only when the signed ad_unit is ours and the signed custom_data names a pending reward.
 router.get('/ssv', async (req, res) => {
   const raw = req.originalUrl.split('?')[1] || '';
+  let fields;
   try {
-    const { adUnit, customData, transactionId } = await ssv.verifySsv(raw);
-    if (!ssv.isOurAdUnit(adUnit)) return res.status(400).end();
-    const limit = await getConfig('rewarded_daily_limit');
-    const ok = await withTransaction(client => grantReward(client, customData, transactionId, limit));
-    return res.status(ok ? 200 : 400).end();
-  } catch (err) {
+    fields = await ssv.verifySsv(raw);
+  } catch {
     return res.status(400).end();
   }
+  if (ssv.isOurAdUnit(fields.adUnit) && fields.customData) {
+    const limit = await getConfig('rewarded_daily_limit');
+    await withTransaction(client => grantReward(client, fields.customData, fields.transactionId, limit));
+  }
+  res.status(200).end();
 });
 
 router.use(requireUser);

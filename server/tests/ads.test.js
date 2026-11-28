@@ -43,6 +43,7 @@ test('SSV callback grants the reward once per transaction', async () => {
   expect((await request(app).get(`/api/ads/ssv?${q}`)).status).toBe(200);
   const { rows } = await pool.query('SELECT status FROM ad_rewards WHERE id = $1', [rewardId]);
   expect(rows[0].status).toBe('granted');
+  // different transaction id → signature no longer matches
   expect((await request(app).get(`/api/ads/ssv?${q.replace('tx-1', 'tx-2')}`)).status).toBe(400);
 });
 
