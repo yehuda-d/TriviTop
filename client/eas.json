@@ -21,7 +21,9 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com",
+        "EXPO_PUBLIC_ADMOB_REWARDED_ID": "ca-app-pub-3992304788759120/1034982005",
+        "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-3992304788759120/2503655542"
       }
     }
   },
