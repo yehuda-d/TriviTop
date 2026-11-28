@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import * as Crypto from 'expo-crypto';
 import { ApiError, api } from '@/api/client';
-import type { AnswerResponse, FinishResponse, StartQuizResponse } from '@/api/types';
+import { economy, type PayWith } from '@/api/economy';
+import type { AnswerResponse, FinishResponse, HelperKind, PublicQuestion, StartQuizResponse, User } from '@/api/types';
 import { strings } from '@/strings/he';
 
 export type QuizState = 'answering' | 'submitting' | 'feedback' | 'finishing' | 'done';
@@ -22,7 +24,14 @@ export function useQuiz(start: StartQuizResponse) {
   const autoSubmittedRef = useRef(-1);
 
   const setState = (s: QuizState) => { stateRef.current = s; setStateRaw(s); };
-  const question = start.questions[index];
+  // Questions can change in place (skip), so keep a mutable copy.
+  const [questions, setQuestions] = useState<PublicQuestion[]>(() => [...start.questions]);
+  const questionsRef = useRef<PublicQuestion[]>(questions);
+  const question = questions[index];
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [used, setUsed] = useState<Record<HelperKind, number>>({ hint: 0, skip: 0, reveal: 0 });
+  const helperBusyRef = useRef(false);
 
   const submit = useCallback(async (answer: string | null) => {
     if (stateRef.current !== 'answering') return;
@@ -30,7 +39,7 @@ export function useQuiz(start: StartQuizResponse) {
     setSelected(answer);
     setError(null);
     try {
-      const res = await api.answer(start.sessionId, start.questions[indexRef.current].id, answer);
+      const res = await api.answer(start.sessionId, questionsRef.current[indexRef.current].id, answer);
       setFeedback(res);
       setState('feedback');
     } catch (e) {
@@ -70,6 +79,8 @@ export function useQuiz(start: StartQuizResponse) {
     setIndex(indexRef.current);
     setSelected(null);
     setFeedback(null);
+    setRemoved([]);
+    setRevealed(null);
     setSecondsLeft(start.questionSeconds);
     setState('answering');
   }, [finish, start.questionSeconds, total]);
@@ -96,5 +107,39 @@ export function useQuiz(start: StartQuizResponse) {
     }
   }, [state, secondsLeft, index, submit]);
 
-  return { question, index, total, secondsLeft, state, selected, feedback, result, error, choose: submit, next };
+  // Paid helpers on the current question. Resolves with the updated user (new balance), or undefined if ignored.
+  const applyHelper = useCallback(async (kind: HelperKind, payWith: PayWith, rewardId?: string): Promise<User | undefined> => {
+    if (helperBusyRef.current || stateRef.current !== 'answering') return undefined;
+    helperBusyRef.current = true;
+    const i = indexRef.current;
+    const body = { questionId: questionsRef.current[i].id, payWith, rewardId, requestId: Crypto.randomUUID() };
+    try {
+      if (kind === 'hint') {
+        const r = await economy.hint(start.sessionId, body);
+        setRemoved(prev => [...prev, ...r.removed]);
+        setUsed(u => ({ ...u, hint: u.hint + 1 }));
+        return r.user;
+      }
+      if (kind === 'skip') {
+        const r = await economy.skip(start.sessionId, body);
+        questionsRef.current = questionsRef.current.map((q, j) => (j === i ? r.replacement : q));
+        setQuestions(questionsRef.current);
+        setRemoved([]);
+        setRevealed(null);
+        setUsed(u => ({ ...u, skip: u.skip + 1 }));
+        return r.user;
+      }
+      const r = await economy.reveal(start.sessionId, body);
+      setRevealed(r.correctAnswer);
+      setUsed(u => ({ ...u, reveal: u.reveal + 1 }));
+      return r.user;
+    } finally {
+      helperBusyRef.current = false;
+    }
+  }, [start.sessionId]);
+
+  return {
+    question, index, total, secondsLeft, state, selected, feedback, result, error,
+    removed, revealed, used, choose: submit, next, applyHelper,
+  };
 }

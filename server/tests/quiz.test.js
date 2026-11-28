@@ -33,6 +33,8 @@ test('start returns 10 questions with 4 answers and no correctness info', async 
   const res = await request(app).post('/api/quiz/start').set(auth).send({ mode: 'path', levelId: levels[0] });
   expect(res.status).toBe(201);
   expect(res.body.questionSeconds).toBe(30);
+  expect(res.body.helperCosts).toEqual({ hint: 20, skip: 30, reveal: 50 });
+  expect(res.body.limits).toEqual({ hint: 3, skip: 1, reveal: 1 });
   expect(res.body.questions).toHaveLength(10);
   res.body.questions.forEach(q => expect(q.answers).toHaveLength(4));
   expect(JSON.stringify(res.body)).not.toMatch(/correct|wrong_answers/);

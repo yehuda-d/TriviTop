@@ -61,6 +61,8 @@ router.post('/start', async (req, res) => {
 
   const count = await getConfig('quiz_length');
   const questionSeconds = await getConfig('question_seconds');
+  const helperCosts = { hint: await getConfig('hint_cost'), skip: await getConfig('skip_cost'), reveal: await getConfig('reveal_cost') };
+  const limits = { hint: await getConfig('hint_limit'), skip: await getConfig('skip_limit'), reveal: await getConfig('reveal_limit') };
   try {
     const out = await withTransaction(async (client) => {
       const ids = await pickQuestions(client, { userId: req.user.id, count, ...pickOpts });
@@ -71,7 +73,7 @@ router.post('/start', async (req, res) => {
       );
       const { rows } = await client.query('SELECT * FROM questions WHERE id = ANY($1)', [ids]);
       const byId = new Map(rows.map(r => [r.id, r]));
-      return { sessionId: session.id, questionSeconds, questions: ids.map(id => publicQuestion(byId.get(id))) };
+      return { sessionId: session.id, questionSeconds, helperCosts, limits, questions: ids.map(id => publicQuestion(byId.get(id))) };
     });
     res.status(201).json(out);
   } catch (err) {
