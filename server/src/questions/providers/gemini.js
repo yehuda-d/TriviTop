@@ -51,30 +51,67 @@ function modelsFromEnv() {
 }
 
 // Tries each model in order; a model that stays overloaded after retries falls through to the next.
+const VERIFY_SCHEMA = {
+  type: Type.ARRAY,
+  items: {
+    type: Type.OBJECT,
+    properties: { index: { type: Type.INTEGER }, ok: { type: Type.BOOLEAN }, reason: { type: Type.STRING } },
+    required: ['index', 'ok'],
+  },
+};
+
+function buildVerifyPrompt({ topicName, questions }) {
+  const list = questions.map((q, i) => [
+    `#${i}: ${q.text}`,
+    `תשובה מסומנת כנכונה: ${q.correct_answer}`,
+    `תשובות שגויות: ${q.wrong_answers.map(w => w.text).join(' | ')}`,
+  ].join('\n')).join('\n\n');
+  return [
+    `אתה בודק עובדות קפדן לשאלות טריוויה בעברית בנושא "${topicName}".`,
+    'לכל שאלה החזר ok=true רק אם כל התנאים מתקיימים:',
+    '- התשובה המסומנת כנכונה אכן נכונה עובדתית.',
+    '- אף אחת מהתשובות השגויות אינה נכונה גם היא (יש בדיוק תשובה נכונה אחת).',
+    '- השאלה ברורה, חד-משמעית, ולא תלויה בזמן ("כיום", שיאים, בעלי תפקיד נוכחיים).',
+    '- העברית תקינה וטבעית.',
+    'אם יש ספק — ok=false וכתוב reason קצר.',
+    '',
+    list,
+  ].join('\n');
+}
+
 function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = modelsFromEnv(), client, retry } = {}) {
   if (!apiKey) throw new Error('GEMINI_API_KEY is not set');
   const ai = client || new GoogleGenAI({ apiKey });
+
+  async function callJson(contents, responseSchema, temperature) {
+    let lastErr;
+    for (const model of models) {
+      try {
+        const response = await withRetry(() => ai.models.generateContent({
+          model,
+          contents,
+          config: { responseMimeType: 'application/json', responseSchema, temperature },
+        }), retry);
+        return JSON.parse(response.text);
+      } catch (err) {
+        lastErr = err;
+        if (!isTransient(err) && !/NOT_FOUND|no longer available/i.test(String(err.message))) throw err;
+      }
+    }
+    throw lastErr;
+  }
   return {
     name: `gemini:${models.join(',')}`,
     async generate(args) {
-      let lastErr;
-      for (const model of models) {
-        try {
-          const response = await withRetry(() => ai.models.generateContent({
-            model,
-            contents: buildPrompt(args),
-            config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.9 },
-          }), retry);
-          const items = JSON.parse(response.text);
-          return items.map(item => ({ ...item, difficulty: args.difficulty }));
-        } catch (err) {
-          lastErr = err;
-          if (!isTransient(err) && !/NOT_FOUND|no longer available/i.test(String(err.message))) throw err;
-        }
-      }
-      throw lastErr;
+      const items = await callJson(buildPrompt(args), RESPONSE_SCHEMA, 0.9);
+      return items.map(item => ({ ...item, difficulty: args.difficulty }));
+    },
+    async verify(args) {
+      const verdicts = await callJson(buildVerifyPrompt(args), VERIFY_SCHEMA, 0);
+      const ok = new Map(verdicts.map(v => [v.index, v.ok === true]));
+      return args.questions.map((_, i) => ok.get(i) === true);
     },
   };
 }
 
-module.exports = { createGeminiProvider, buildPrompt, DEFAULT_MODELS };
+module.exports = { createGeminiProvider, buildPrompt, buildVerifyPrompt, DEFAULT_MODELS };

@@ -3,11 +3,14 @@ name: Generate questions
 on:
   workflow_dispatch:
     inputs:
-      count:
-        description: Questions per topic per difficulty
-        default: "20"
+      target:
+        description: Fill every topic/difficulty up to this many questions
+        default: "200"
+      max:
+        description: Max new questions per topic/difficulty in this run
+        default: "30"
       topic:
-        description: Single topic slug (empty = all topics)
+        description: Single topic slug instead of fill mode (optional)
         default: ""
   schedule:
     - cron: "0 3 * * 0" # weekly, Sunday 03:00 UTC
@@ -15,7 +18,7 @@ on:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     defaults:
       run:
         working-directory: server
@@ -31,11 +34,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          COUNT: ${{ github.event.inputs.count || '10' }}
+          TARGET: ${{ github.event.inputs.target || '200' }}
+          MAX: ${{ github.event.inputs.max || '30' }}
           TOPIC: ${{ github.event.inputs.topic }}
         run: |
           if [ -n "$TOPIC" ]; then
-            for d in 1 2 3; do node scripts/generate-llm.js --topic "$TOPIC" --difficulty $d --count "$COUNT"; done
+            for d in 1 2 3; do node scripts/generate-llm.js --topic "$TOPIC" --difficulty $d --count "$MAX"; done
           else
-            node scripts/generate-llm.js --all --count "$COUNT"
+            node scripts/generate-llm.js --fill --target "$TARGET" --max "$MAX"
           fi

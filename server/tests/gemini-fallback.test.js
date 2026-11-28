@@ -21,3 +21,16 @@ test('GEMINI_MODEL accepts a comma-separated list', () => {
   expect(p.name).toBe('gemini:a,b');
   delete process.env.GEMINI_MODEL;
 });
+
+test('verify maps verdicts back to questions by index, missing ones count as rejected', async () => {
+  let prompt;
+  const client = { models: { generateContent: async ({ contents }) => {
+    prompt = contents;
+    return { text: JSON.stringify([{ index: 0, ok: true }, { index: 2, ok: false }]) };
+  } } };
+  const p = createGeminiProvider({ apiKey: 'k', models: ['m1'], client, retry: { retries: 0, baseDelayMs: 1, timeoutMs: 1000 } });
+  const qs = [item, { ...item, text: 'שאלה ב?' }, { ...item, text: 'שאלה ג?' }];
+  expect(await p.verify({ topicName: 'היסטוריה', questions: qs })).toEqual([true, false, false]);
+  expect(prompt).toContain('שאלה ב?');
+  expect(prompt).toContain('תשובה מסומנת כנכונה: א');
+});

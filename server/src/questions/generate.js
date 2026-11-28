@@ -4,10 +4,23 @@ const { insertQuestions } = require('./insert');
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+// Second pass: the provider re-checks each question (single correct answer, factual, natural Hebrew).
+// If verification itself fails, nothing from the batch is inserted.
+async function verifyBatch(provider, topicName, questions, log, label) {
+  if (!provider.verify || !questions.length) return questions;
+  try {
+    const verdicts = await provider.verify({ topicName, questions });
+    return questions.filter((_, i) => verdicts[i] === true);
+  } catch (err) {
+    log(`[${label}] verification failed: ${err.message}`);
+    return [];
+  }
+}
+
 async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 10, delayMs = 4000, log = console.log }) {
   const { rows: [topic] } = await pool.query('SELECT id, name_he FROM topics WHERE slug = $1', [topicSlug]);
   if (!topic) throw new Error(`Unknown topic: ${topicSlug}`);
-  const totals = { inserted: 0, skipped: 0, invalid: 0 };
+  const totals = { inserted: 0, skipped: 0, invalid: 0, rejected: 0 };
   for (let done = 0; done < count; done += batchSize) {
     if (done > 0 && delayMs) await sleep(delayMs);
     const n = Math.min(batchSize, count - done);
@@ -26,7 +39,9 @@ async function runGeneration({ provider, topicSlug, difficulty, count, batchSize
       if (v.ok) valid.push({ ...v.value, topic_slug: topicSlug, source: 'llm' });
       else totals.invalid++;
     }
-    const r = await insertQuestions(valid);
+    const verified = await verifyBatch(provider, topic.name_he, valid, log, `${topicSlug}/${difficulty}`);
+    totals.rejected += valid.length - verified.length;
+    const r = await insertQuestions(verified);
     totals.inserted += r.inserted;
     totals.skipped += r.skipped;
   }

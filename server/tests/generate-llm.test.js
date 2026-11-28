@@ -15,7 +15,7 @@ test('runGeneration counts inserted, skipped and invalid', async () => {
   const batch = [...DISTINCT.map(t => q(t)), q('שאלה עם תשובות כפולות', 'א', ['א', 'ב', 'ג']), q(DISTINCT[0])];
   const provider = createFakeProvider([batch]);
   const result = await runGeneration({ provider, topicSlug: 'israel', difficulty: 1, count: 10, batchSize: 10, delayMs: 0 });
-  expect(result).toEqual({ inserted: 8, skipped: 1, invalid: 1 });
+  expect(result).toEqual({ inserted: 8, skipped: 1, invalid: 1, rejected: 0 });
   const { rows } = await pool.query("SELECT DISTINCT source FROM questions");
   expect(rows).toEqual([{ source: 'llm' }]);
 });
@@ -23,7 +23,7 @@ test('runGeneration counts inserted, skipped and invalid', async () => {
 test('a provider failure on one batch does not stop the run', async () => {
   const provider = createFakeProvider([new Error('quota'), DISTINCT.slice(0, 5).map(t => q(t))]);
   const result = await runGeneration({ provider, topicSlug: 'israel', difficulty: 1, count: 10, batchSize: 5, delayMs: 0, log: () => {} });
-  expect(result).toEqual({ inserted: 5, skipped: 0, invalid: 0 });
+  expect(result).toEqual({ inserted: 5, skipped: 0, invalid: 0, rejected: 0 });
 });
 
 test('passes recent topic texts as avoid list', async () => {
