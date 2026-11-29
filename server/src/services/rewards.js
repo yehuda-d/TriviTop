@@ -2,6 +2,11 @@ function starsFor(correct, thresholds) {
   return thresholds.filter(t => correct >= t).length;
 }
 
+// With lives, a finished quiz has at most 2 mistakes (3 with a revive): stars = lives left, minimum 1.
+function starsForMistakes(mistakes) {
+  return Math.max(1, 3 - mistakes);
+}
+
 function pathReward({ prevStars, newStars, correct }, cfg) {
   const table = cfg.path_diamonds_by_stars;
   return {
@@ -17,4 +22,4 @@ function freeReward({ correct }, cfg) {
   };
 }
 
-module.exports = { starsFor, pathReward, freeReward };
+module.exports = { starsFor, starsForMistakes, pathReward, freeReward };

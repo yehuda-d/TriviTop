@@ -81,6 +81,7 @@ jest.mock('@/api/economy', () => ({
     hint: jest.fn(async () => ({ removed: ['ב', 'ג'], user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 80, xp: 0 } })),
     skip: jest.fn(async () => ({ replacement: { id: 99, text: 'חדשה', answers: ['1', '2', '3', '4'], imageUrl: null }, user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 50, xp: 0 } })),
     reveal: jest.fn(async () => ({ correctAnswer: 'א', user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 0, xp: 0 } })),
+    revive: jest.fn(),
   },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${Math.random()}` }));
@@ -131,4 +132,30 @@ test('the timer pauses (e.g. during an ad) and a skip restarts it for the new qu
   await act(async () => { await result.current.applyHelper('skip', 'diamonds'); });
   await act(async () => { jest.advanceTimersByTime(1_000); });
   expect(result.current.secondsLeft).toBe(29);
+});
+
+test('losing the last life switches to failed; revive returns to play; give up finishes', async () => {
+  const startWithLives = { ...start, lives: 1 };
+  api.answer.mockResolvedValueOnce({ correct: false, correctAnswer: 'א', explanation: null, lives: 0, failed: true });
+  const { result } = await renderHook(() => useQuiz(startWithLives));
+  expect(result.current.lives).toBe(1);
+  await act(async () => { result.current.choose('ב'); });
+  expect(result.current.state).toBe('failed');
+  expect(result.current.lives).toBe(0);
+
+  economy.revive.mockResolvedValueOnce({ lives: 1, failed: false, user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 70, xp: 0 } });
+  let user;
+  await act(async () => { user = await result.current.revive('diamonds'); });
+  expect(result.current.state).toBe('feedback');
+  expect(result.current.lives).toBe(1);
+  expect(user).toMatchObject({ diamonds: 70 });
+});
+
+test('giving up after failing finishes the quiz', async () => {
+  api.answer.mockResolvedValueOnce({ correct: false, correctAnswer: 'א', explanation: null, lives: 0, failed: true });
+  const { result } = await renderHook(() => useQuiz({ ...start, lives: 1 }));
+  await act(async () => { result.current.choose('ב'); });
+  await act(async () => { result.current.giveUp(); });
+  expect(api.finishQuiz).toHaveBeenCalledTimes(1);
+  expect(result.current.state).toBe('done');
 });

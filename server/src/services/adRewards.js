@@ -3,7 +3,7 @@ const { TODAY_IL, dateIL } = require('./israelDate');
 class DailyLimitError extends Error { constructor() { super('daily ad limit'); this.name = 'DailyLimitError'; } }
 class AdNotVerifiedError extends Error { constructor() { super('ad not verified'); this.name = 'AdNotVerifiedError'; } }
 
-const PURPOSES = ['hint', 'skip', 'reveal', 'wheel', 'diamonds', 'duel_entry'];
+const PURPOSES = ['hint', 'skip', 'reveal', 'wheel', 'diamonds', 'duel_entry', 'revive'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Abandoned ads leave pending intents; allow some slack before refusing new ones.
 const PENDING_SLACK = 2;

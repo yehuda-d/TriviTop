@@ -73,6 +73,7 @@ for (const kind of Object.keys(KINDS)) {
         if (!session) throw new HelperError(404, 'not_found');
         if (session.helper_log[requestId]) return session.helper_log[requestId];
         if (session.result) throw new HelperError(400, 'session_finished');
+        if (session.failed) throw new HelperError(400, 'session_failed');
         if (!session.question_ids.includes(questionId)) throw new HelperError(400, 'question_not_in_session');
         if (session.answers[questionId]) throw new HelperError(400, 'already_answered');
         const { rows: [question] } = await client.query('SELECT * FROM questions WHERE id = $1', [questionId]);
