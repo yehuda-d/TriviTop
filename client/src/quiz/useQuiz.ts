@@ -6,7 +6,7 @@ import { economy, type PayWith } from '@/api/economy';
 import type { AnswerResponse, FinishResponse, HelperKind, PublicQuestion, StartQuizResponse, User } from '@/api/types';
 import { strings } from '@/strings/he';
 
-export type QuizState = 'answering' | 'submitting' | 'feedback' | 'finishing' | 'done';
+export type QuizState = 'answering' | 'submitting' | 'feedback' | 'failed' | 'finishing' | 'done';
 
 export function useQuiz(start: StartQuizResponse) {
   const total = start.questions.length;
@@ -17,6 +17,7 @@ export function useQuiz(start: StartQuizResponse) {
   const [feedback, setFeedback] = useState<AnswerResponse | null>(null);
   const [result, setResult] = useState<FinishResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lives, setLives] = useState(start.lives ?? 3);
   // Mirrors state synchronously so double taps within one frame are ignored.
   const stateRef = useRef<QuizState>('answering');
   const indexRef = useRef(0);
@@ -44,13 +45,15 @@ export function useQuiz(start: StartQuizResponse) {
     try {
       const res = await api.answer(start.sessionId, questionsRef.current[indexRef.current].id, answer);
       setFeedback(res);
-      setState('feedback');
+      if (typeof res.lives === 'number') setLives(res.lives);
+      setState(res.failed ? 'failed' : 'feedback');
     } catch (e) {
       // The server already has an answer (our earlier response was lost): show its stored feedback.
       if (e instanceof ApiError && e.code === 'already_answered' && e.data) {
-        const { correct, correctAnswer, explanation } = e.data as AnswerResponse;
+        const { correct, correctAnswer, explanation, lives: l, failed } = e.data as AnswerResponse;
         setFeedback({ correct, correctAnswer, explanation });
-        setState('feedback');
+        if (typeof l === 'number') setLives(l);
+        setState(failed ? 'failed' : 'feedback');
         return;
       }
       setError(e instanceof ApiError ? e.userMessage : strings.errorGeneric);
@@ -151,6 +154,20 @@ export function useQuiz(start: StartQuizResponse) {
     }
   }, [start.sessionId, start.questionSeconds]);
 
+  // Out of lives: one comeback per quiz (server enforces it), then play continues from the feedback screen.
+  const revive = useCallback(async (payWith: 'diamonds' | 'ad', rewardId?: string): Promise<User | undefined> => {
+    if (stateRef.current !== 'failed') return undefined;
+    const r = await economy.revive(start.sessionId, payWith, rewardId);
+    setLives(r.lives);
+    setState('feedback');
+    return r.user;
+  }, [start.sessionId]);
+
+  const giveUp = useCallback(() => {
+    if (stateRef.current !== 'failed') return;
+    finish();
+  }, [finish]);
+
   // Freeze the clock while the player is in the paywall or watching a rewarded ad.
   const pauseTimer = useCallback(() => {
     if (pausedRef.current === null) pausedRef.current = Math.max(0, deadlineRef.current - Date.now());
@@ -163,6 +180,6 @@ export function useQuiz(start: StartQuizResponse) {
 
   return {
     question, index, total, secondsLeft, state, selected, feedback, result, error,
-    removed, revealed, used, choose: submit, next, applyHelper, pauseTimer, resumeTimer,
+    removed, revealed, used, lives, choose: submit, next, applyHelper, pauseTimer, resumeTimer, revive, giveUp,
   };
 }

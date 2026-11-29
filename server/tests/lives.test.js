@@ -115,3 +115,8 @@ test('master: locked until the level is passed; 15 hard questions at 10s; first 
   const { s: s2 } = await play({ mode: 'master', levelId: levels[0] }, Array(15).fill(true));
   expect((await finish(s2.sessionId)).body).toMatchObject({ masterPassed: true, diamondsEarned: 0 });
 });
+
+test('a rewarded-ad intent for revive is accepted', async () => {
+  const res = await request(app).post('/api/ads/intent').set(auth).send({ purpose: 'revive', ref: 'x' });
+  expect(res.status).toBe(201);
+});

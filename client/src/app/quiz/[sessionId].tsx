@@ -8,9 +8,11 @@ import { API_URL } from '@/api/http';
 import type { StartQuizResponse , HelperKind, User } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { quizStore } from '@/quiz/store';
-import { AdCancelledError } from '@/ads/ads';
+import { AdCancelledError , showRewarded } from '@/ads/ads';
 import { HelperBar } from '@/components/HelperBar';
 import { usePaywall } from '@/economy/usePaywall';
+import { FailedModal } from '@/components/FailedModal';
+import { retryUntilVerified } from '@/economy/retry';
 import { useQuiz } from '@/quiz/useQuiz';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
@@ -32,6 +34,26 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   useEffect(() => { api.getMe().then(setMe).catch(() => {}); }, []);
   const costs = start.helperCosts ?? { hint: 20, skip: 30, reveal: 50 };
   const limits = start.limits ?? { hint: 3, skip: 1, reveal: 1 };
+
+  const [reviveBusy, setReviveBusy] = useState(false);
+  const [reviveError, setReviveError] = useState<string | null>(null);
+  const [revived, setRevived] = useState(false);
+  const reviveCost = start.reviveCost ?? 30;
+
+  const doRevive = async (payWith: 'diamonds' | 'ad') => {
+    setReviveBusy(true);
+    setReviveError(null);
+    try {
+      const rewardId = payWith === 'ad' ? await showRewarded('revive', start.sessionId) : undefined;
+      const user = await retryUntilVerified(() => quiz.revive(payWith, rewardId));
+      if (user) setMe(user);
+      setRevived(true);
+    } catch (e) {
+      if (!(e instanceof AdCancelledError)) setReviveError(e instanceof ApiError ? e.userMessage : strings.adFailed);
+    } finally {
+      setReviveBusy(false);
+    }
+  };
 
   const onHelper = async (kind: HelperKind) => {
     if (!me) return;
@@ -84,6 +106,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.header}>
         <Text style={styles.progressText}>{`${quiz.index + 1}/${quiz.total}`}</Text>
+        <Text style={styles.hearts}>{'❤️'.repeat(quiz.lives) + '🤍'.repeat(Math.max(0, (start.lives ?? 3) - quiz.lives))}</Text>
         <View style={[styles.timer, quiz.secondsLeft <= 5 && styles.timerLow]}>
           <Text style={styles.timerText}>{quiz.secondsLeft}</Text>
         </View>
@@ -129,6 +152,17 @@ function Quiz({ start }: { start: StartQuizResponse }) {
       {helperError ? <Text style={styles.error}>{helperError}</Text> : null}
       {quiz.error ? <Text style={styles.error}>{quiz.error}</Text> : null}
       {paywall.modal}
+      <FailedModal
+        visible={state === 'failed'}
+        canRevive={!revived}
+        reviveCost={reviveCost}
+        balance={me?.diamonds ?? 0}
+        busy={reviveBusy}
+        error={reviveError}
+        onAd={() => doRevive('ad')}
+        onDiamonds={() => doRevive('diamonds')}
+        onGiveUp={quiz.giveUp}
+      />
 
       {feedback ? (
         <View style={styles.feedback}>
@@ -151,6 +185,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
 const styles = StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 18, gap: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  hearts: { fontSize: 16, letterSpacing: 2 },
   progressText: { fontFamily: fonts.bold, fontSize: 16, color: colors.textMuted },
   timer: {
     width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: colors.goldBorder,

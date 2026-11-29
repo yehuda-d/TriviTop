@@ -104,6 +104,7 @@ function LevelNode({ level, isCurrent, x, y, onPress }: {
         )}
       </Pressable>
       {done ? <Text style={styles.stars}>{'★'.repeat(level.stars)}</Text> : null}
+      {level.masterDone ? <Text style={styles.crown}>👑</Text> : null}
     </View>
   );
 }
@@ -124,5 +125,6 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.black, fontSize: 18, color: colors.goldBorder },
   currentLabel: { color: colors.navy, fontSize: 22 },
   lockedLabel: { opacity: 0.6, fontSize: 16 },
+  crown: { position: 'absolute', top: -14, fontSize: 16 },
   stars: { marginTop: 2, fontSize: 12, color: colors.goldBorder, letterSpacing: 1 },
 });

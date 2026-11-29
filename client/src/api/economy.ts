@@ -1,7 +1,7 @@
 import { request } from './client';
 import type { PublicQuestion, User } from './types';
 
-export type AdPurpose = 'hint' | 'skip' | 'reveal' | 'wheel' | 'diamonds' | 'duel_entry';
+export type AdPurpose = 'hint' | 'skip' | 'reveal' | 'wheel' | 'diamonds' | 'duel_entry' | 'revive';
 export type PayWith = 'diamonds' | 'token' | 'ad';
 export type HelperBody = { questionId: number; payWith: PayWith; rewardId?: string; requestId: string };
 export type DailyState = { available: boolean; streakDay: number; amount: number };
@@ -19,6 +19,8 @@ export const economy = {
   hint: (sessionId: string, body: HelperBody) => post<{ removed: string[]; user: User }>(`/api/quiz/${sessionId}/hint`, body),
   skip: (sessionId: string, body: HelperBody) => post<{ replacement: PublicQuestion; user: User }>(`/api/quiz/${sessionId}/skip`, body),
   reveal: (sessionId: string, body: HelperBody) => post<{ correctAnswer: string; user: User }>(`/api/quiz/${sessionId}/reveal`, body),
+  revive: (sessionId: string, payWith: 'diamonds' | 'ad', rewardId?: string) =>
+    post<{ lives: number; failed: boolean; user: User }>(`/api/quiz/${sessionId}/revive`, { payWith, rewardId }),
   getDaily: () => request<DailyState>('/api/daily'),
   claimDaily: () => post<{ amount: number; streakDay: number; user: User }>('/api/daily/claim'),
   getWheel: () => request<WheelState>('/api/wheel'),
