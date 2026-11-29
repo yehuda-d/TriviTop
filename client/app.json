@@ -53,7 +53,15 @@
         }
       ],
       "@react-native-google-signin/google-signin",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# Room instantiates generated *_Impl databases by reflection (WorkManager via AdMob); R8 full mode strips their constructors otherwise\n-keep class * extends androidx.room.RoomDatabase { <init>(); }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
