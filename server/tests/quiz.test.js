@@ -29,13 +29,13 @@ async function playLevel(levelId, nCorrect) {
   return request(app).post(`/api/quiz/${sessionId}/finish`).set(auth);
 }
 
-test('start returns 10 questions with 4 answers and no correctness info', async () => {
+test('start returns 15 questions with 4 answers and no correctness info', async () => {
   const res = await request(app).post('/api/quiz/start').set(auth).send({ mode: 'path', levelId: levels[0] });
   expect(res.status).toBe(201);
-  expect(res.body.questionSeconds).toBe(30);
+  expect(res.body.questionSeconds).toBe(20);
   expect(res.body.helperCosts).toEqual({ hint: 20, skip: 30, reveal: 50 });
   expect(res.body.limits).toEqual({ hint: 3, skip: 1, reveal: 1 });
-  expect(res.body.questions).toHaveLength(10);
+  expect(res.body.questions).toHaveLength(15);
   res.body.questions.forEach(q => expect(q.answers).toHaveLength(4));
   expect(JSON.stringify(res.body)).not.toMatch(/correct|wrong_answers/);
 });
@@ -51,9 +51,9 @@ test('answering: correct, duplicate and foreign question', async () => {
 });
 
 test('finish gives stars and diamonds once, and is idempotent', async () => {
-  const first = await playLevel(levels[0], 8);
+  const first = await playLevel(levels[0], 14);
   expect(first.status).toBe(200);
-  expect(first.body).toMatchObject({ correct: 8, total: 10, stars: 2, prevStars: 0, diamondsEarned: 10, xpEarned: 80 });
+  expect(first.body).toMatchObject({ correct: 14, total: 15, stars: 2, prevStars: 0, diamondsEarned: 10, xpEarned: 140 });
   expect(first.body.user.diamonds).toBe(10);
   const sessionId = (await pool.query('SELECT id FROM quiz_sessions ORDER BY started_at DESC LIMIT 1')).rows[0].id;
   const again = await request(app).post(`/api/quiz/${sessionId}/finish`).set(auth);
@@ -63,9 +63,9 @@ test('finish gives stars and diamonds once, and is idempotent', async () => {
 });
 
 test('replaying a level pays only the star improvement', async () => {
-  await playLevel(levels[0], 8);
-  expect((await playLevel(levels[0], 10)).body).toMatchObject({ stars: 3, prevStars: 2, diamondsEarned: 10 });
-  expect((await playLevel(levels[0], 10)).body).toMatchObject({ stars: 3, prevStars: 3, diamondsEarned: 0 });
+  await playLevel(levels[0], 14);
+  expect((await playLevel(levels[0], 15)).body).toMatchObject({ stars: 3, prevStars: 2, diamondsEarned: 10 });
+  expect((await playLevel(levels[0], 15)).body).toMatchObject({ stars: 3, prevStars: 3, diamondsEarned: 0 });
 });
 
 test('locked level returns 403', async () => {

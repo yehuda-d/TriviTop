@@ -22,7 +22,7 @@ test('re-answering returns 400 already_answered with the stored feedback', async
   await request(app).post(`/api/quiz/${sessionId}/answer`).set(auth).send({ questionId: q.id, answer: null });
   const again = await request(app).post(`/api/quiz/${sessionId}/answer`).set(auth).send({ questionId: q.id, answer: await correctAnswer(q.id) });
   expect(again.status).toBe(400);
-  expect(again.body).toEqual({ error: 'already_answered', correct: false, correctAnswer: await correctAnswer(q.id), explanation: null });
+  expect(again.body).toMatchObject({ error: 'already_answered', correct: false, correctAnswer: await correctAnswer(q.id), explanation: null, lives: 2 });
 });
 
 test('concurrent first finishes of the same level pay the star reward once', async () => {

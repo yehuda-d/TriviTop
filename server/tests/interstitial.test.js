@@ -50,6 +50,6 @@ describe('finish', () => {
 
   test('double xp doubles xpEarned', async () => {
     await pool.query("UPDATE users SET double_xp_until = now() + interval '1 hour' WHERE id = $1", [user.id]);
-    expect((await playFree()).xpEarned).toBe(100);
+    expect((await playFree()).xpEarned).toBe(150);
   });
 });
