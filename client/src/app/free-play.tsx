@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
 import type { FreeStatus, Topic } from '@/api/types';
@@ -23,12 +23,15 @@ export default function FreePlay() {
   const [difficulty, setDifficulty] = useState<1 | 2 | 3>(1);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const params = useLocalSearchParams<{ reverse?: string }>();
+  const [reverse, setReverse] = useState(params.reverse === '1');
   const [status, setStatus] = useState<FreeStatus | null>(null);
   const refreshStatus = useCallback(() => { api.freeStatus().then(setStatus).catch(() => {}); }, []);
   // Coming back from a game: games left and personal bests changed.
   useFocusEffect(refreshStatus);
   const gamesLeft = status ? Math.max(0, status.gamesLimit - status.gamesToday) : null;
   const needAd = gamesLeft === 0;
+  const bests = (reverse ? status?.reverseBests : status?.bests) ?? {};
 
   const fetchTopics = () => {
     api.getTopics().then(setTopics).catch(e => setLoadError(messageOf(e)));
@@ -41,8 +44,8 @@ export default function FreePlay() {
     setBusy(true);
     setNotice(null);
     try {
-      if (needAd) await startFreeWithAd({ mode: 'free', topicId, difficulty });
-      else await startQuizAndGo({ mode: 'free', topicId, difficulty });
+      if (needAd) await startFreeWithAd({ mode: 'free', topicId, difficulty, reverse });
+      else await startQuizAndGo({ mode: 'free', topicId, difficulty, reverse });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'free_limit') refreshStatus();
       else if (!(e instanceof AdCancelledError)) setNotice(e instanceof ApiError ? e.userMessage : strings.adFailed);
@@ -55,7 +58,11 @@ export default function FreePlay() {
 
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
-      <ScreenHeader title={strings.freePlay} />
+      <ScreenHeader title={reverse ? strings.reverse : strings.freePlay} />
+      <Pressable style={[styles.reverseRow, reverse && styles.selected]} onPress={() => setReverse(r => !r)} accessibilityRole="switch" accessibilityState={{ checked: reverse }}>
+        <Text style={styles.reverseText}>{strings.reverseToggle}</Text>
+        <Switch value={reverse} onValueChange={setReverse} trackColor={{ true: colors.goldDark, false: 'rgba(255,255,255,0.2)' }} thumbColor={colors.goldLight} />
+      </Pressable>
       <Text style={styles.section}>{strings.chooseTopic}</Text>
       {!topics ? <ActivityIndicator color={colors.goldBorder} /> : (
         <View style={styles.grid}>
@@ -69,7 +76,7 @@ export default function FreePlay() {
             >
               <Text style={styles.topicIcon}>{t.icon}</Text>
               <Text style={styles.topicName} numberOfLines={2}>{t.name}</Text>
-              {status?.bests[t.id] ? <Text style={styles.best}>{`🔥 ${status.bests[t.id]}`}</Text> : null}
+              {bests[t.id] ? <Text style={styles.best}>{`🔥 ${bests[t.id]}`}</Text> : null}
             </Pressable>
           ))}
         </View>
@@ -108,6 +115,11 @@ const styles = StyleSheet.create({
     alignItems: 'center', backgroundColor: 'rgba(30,58,138,0.45)',
   },
   segText: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldLight },
+  reverseRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 12,
+    borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(251,191,36,0.3)', backgroundColor: 'rgba(30,58,138,0.45)',
+  },
+  reverseText: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.goldLight },
   best: { fontFamily: fonts.bold, fontSize: 12, color: colors.textMuted },
   games: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldLight, textAlign: 'center' },
   notice: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },

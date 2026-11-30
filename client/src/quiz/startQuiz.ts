@@ -8,7 +8,7 @@ import { quizStore } from './store';
 export async function startQuizAndGo(body: StartQuizBody, replace = false) {
   const start = await api.startQuiz(body);
   // "Play again" must not resend a used ad reward.
-  const stored = body.mode === 'free' ? { mode: body.mode, topicId: body.topicId, difficulty: body.difficulty } : body;
+  const stored = body.mode === 'free' ? { mode: body.mode, topicId: body.topicId, difficulty: body.difficulty, reverse: body.reverse } : body;
   quizStore.put(start, stored);
   const target = { pathname: '/quiz/[sessionId]' as const, params: { sessionId: start.sessionId } };
   if (replace) router.replace(target); else router.push(target);

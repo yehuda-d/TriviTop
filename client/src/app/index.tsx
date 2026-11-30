@@ -84,9 +84,14 @@ export default function Home() {
           <DiamondCounter value={me.diamonds} coins={me.coins ?? 0} />
         </Pressable>
         <Text style={styles.logo}>{strings.appName}</Text>
-        <Pressable accessibilityLabel={strings.profile} onPress={() => router.push('/profile')} hitSlop={12}>
-          <Text style={styles.avatar}>{me.avatar}</Text>
-        </Pressable>
+        <View style={styles.topRight}>
+          <Pressable accessibilityLabel={strings.leaderboard} onPress={() => router.push('/leaderboard')} hitSlop={10}>
+            <Text style={styles.avatar}>🏆</Text>
+          </Pressable>
+          <Pressable accessibilityLabel={strings.profile} onPress={() => router.push('/profile')} hitSlop={12}>
+            <Text style={styles.avatar}>{me.avatar}</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.map}>
@@ -104,7 +109,7 @@ export default function Home() {
           <View style={styles.cell}><GoldButton variant="outline" title={`🎯 ${strings.freePlay}`} onPress={() => router.push('/free-play')} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`⚔️ ${strings.duel}`} subtitle={strings.soon} disabled onPress={() => {}} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`🎡 ${strings.wheel}`} onPress={() => router.push('/wheel')} /></View>
-          <View style={styles.cell}><GoldButton variant="outline" title={`🔄 ${strings.reverse}`} subtitle={strings.soon} disabled onPress={() => {}} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" title={`🔄 ${strings.reverse}`} onPress={() => router.push({ pathname: '/free-play', params: { reverse: '1' } })} /></View>
         </View>
       </View>
       <DailyBonusModal state={daily} busy={claiming} onClaim={claimDaily} />
@@ -118,6 +123,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
   logo: { fontFamily: fonts.black, fontSize: 24, color: colors.goldLight },
   avatar: { fontSize: 28 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   map: { flex: 1 },
   actions: { paddingHorizontal: 16, gap: 10 },
   notice: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },

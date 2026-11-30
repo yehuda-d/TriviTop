@@ -105,6 +105,7 @@ function LevelNode({ level, isCurrent, x, y, onPress }: {
       </Pressable>
       {done ? <Text style={styles.stars}>{'★'.repeat(level.stars)}</Text> : null}
       {level.masterDone ? <Text style={styles.crown}>👑</Text> : null}
+      {level.isReverse ? <Text style={styles.reverse}>🔄</Text> : null}
     </View>
   );
 }
@@ -126,5 +127,6 @@ const styles = StyleSheet.create({
   currentLabel: { color: colors.navy, fontSize: 22 },
   lockedLabel: { opacity: 0.6, fontSize: 16 },
   crown: { position: 'absolute', top: -14, fontSize: 16 },
+  reverse: { position: 'absolute', top: -6, right: -10, fontSize: 15 },
   stars: { marginTop: 2, fontSize: 12, color: colors.goldBorder, letterSpacing: 1 },
 });
