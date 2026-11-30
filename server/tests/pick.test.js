@@ -62,3 +62,26 @@ test('publicQuestion exposes no correctness information', async () => {
   expect(pub.answers.sort()).toEqual(['לא1', 'לא2', 'לא3', 'נכון'].sort());
   expect(JSON.stringify(pub)).not.toMatch(/correct|wrong_answers|closeness/);
 });
+
+test('a quiz never contains two questions with the same correct answer', async () => {
+  // 20 questions, but only 10 distinct answers (each answer twice, e.g. paraphrases of one fact)
+  await seedQuestions('history', 1, 20, (i) => `תשובה ${i % 10}`);
+  const ids = await pick();
+  const { rows } = await pool.query('SELECT correct_answer FROM questions WHERE id = ANY($1)', [ids]);
+  expect(new Set(rows.map(r => r.correct_answer)).size).toBe(10);
+});
+
+test('falls back to repeating an answer rather than failing the quiz', async () => {
+  await seedQuestions('history', 1, 12, (i) => `תשובה ${i % 4}`);
+  expect(await pick()).toHaveLength(10);
+});
+
+test('skip replacements avoid answers already in the quiz', async () => {
+  await seedQuestions('history', 1, 4, (i) => `תשובה ${i % 2}`);
+  await seedQuestions('history', 1, 1, () => 'תשובה ייחודית');
+  const first = await pickQuestions(pool, { userId: user.id, topicId, difficultyMix: { 1: 100 }, count: 1 });
+  const { rows: [a] } = await pool.query('SELECT correct_answer FROM questions WHERE id = $1', [first[0]]);
+  const next = await pickQuestions(pool, { userId: user.id, topicId, difficultyMix: { 1: 100 }, count: 1, exclude: first });
+  const { rows: [b] } = await pool.query('SELECT correct_answer FROM questions WHERE id = $1', [next[0]]);
+  expect(b.correct_answer).not.toBe(a.correct_answer);
+});
