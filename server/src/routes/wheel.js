@@ -4,6 +4,7 @@ const { requireUser, publicUser } = require('../auth');
 const { getConfig } = require('../config');
 const { withTransaction } = require('../services/tx');
 const { applyDiamonds } = require('../services/diamonds');
+const { applyCoins } = require('../services/coins');
 const { payForAction, PaymentError } = require('../services/payment');
 const { pickPrize, publicPrize } = require('../services/wheel');
 const { TODAY_IL, dateIL } = require('../services/israelDate');
@@ -17,6 +18,7 @@ async function availability(client, userId, extra) {
 
 async function applyPrize(client, userId, prize) {
   if (prize.type === 'diamonds') await applyDiamonds(client, userId, prize.amount, 'wheel');
+  else if (prize.type === 'coins') await applyCoins(client, userId, prize.amount, 'wheel');
   else if (prize.type === 'hint') await client.query('UPDATE users SET free_hints = free_hints + $2 WHERE id = $1', [userId, prize.amount]);
   else if (prize.type === 'double_xp') {
     await client.query(

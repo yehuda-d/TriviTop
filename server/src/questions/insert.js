@@ -2,6 +2,8 @@ const pool = require('../db');
 const { textHash } = require('./normalize');
 
 const SIMILARITY_THRESHOLD = 0.7;
+// Same topic + same correct answer + this much wording overlap = the same fact asked differently.
+const SAME_ANSWER_SIMILARITY = 0.3;
 
 async function topicIdFor(slug, cache) {
   if (!cache.has(slug)) {
@@ -29,8 +31,11 @@ async function insertQuestions(rows) {
     // Deterministic generators dedupe by hash; fuzzy check is for free-text (llm/manual) questions.
     if (!q.image_url && q.source !== 'generated') {
       const near = await pool.query(
-        'SELECT 1 FROM questions WHERE topic_id = $1 AND is_active AND similarity(text, $2) > $3 LIMIT 1',
-        [topicId, q.text, SIMILARITY_THRESHOLD]
+        `SELECT 1 FROM questions WHERE topic_id = $1 AND is_active
+           AND (similarity(text, $2) > $3
+                OR (lower(btrim(correct_answer)) = lower(btrim($4)) AND similarity(text, $2) >= $5))
+         LIMIT 1`,
+        [topicId, q.text, SIMILARITY_THRESHOLD, q.correct_answer, SAME_ANSWER_SIMILARITY]
       );
       if (near.rows.length) { skipped++; continue; }
     }
@@ -46,4 +51,17 @@ async function insertQuestions(rows) {
   return { inserted, skipped };
 }
 
-module.exports = { insertQuestions, SIMILARITY_THRESHOLD };
+// Deactivates existing paraphrases (same topic and answer, similar wording), keeping the oldest.
+// Generated (open-data) questions are excluded: they share template wording by design.
+async function deactivateNearDuplicates(db) {
+  const { rowCount } = await db.query(`
+    UPDATE questions q SET is_active = false
+    WHERE q.is_active AND q.source <> 'generated' AND EXISTS (
+      SELECT 1 FROM questions o
+      WHERE o.topic_id = q.topic_id AND o.id < q.id AND o.is_active AND o.source <> 'generated'
+        AND lower(btrim(o.correct_answer)) = lower(btrim(q.correct_answer))
+        AND similarity(o.text, q.text) >= $1)`, [SAME_ANSWER_SIMILARITY]);
+  return rowCount;
+}
+
+module.exports = { insertQuestions, deactivateNearDuplicates, SIMILARITY_THRESHOLD, SAME_ANSWER_SIMILARITY };

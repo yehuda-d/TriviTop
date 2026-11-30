@@ -23,7 +23,7 @@ test('economy config defaults', async () => {
   expect(await getConfig('skip_limit')).toBe(1);
   expect(await getConfig('interstitial_min_levels')).toBe(5);
   const prizes = await getConfig('wheel_prizes');
-  expect(prizes).toHaveLength(7);
+  expect(prizes).toHaveLength(9);
   expect(prizes.reduce((s, p) => s + p.weight, 0)).toBe(100);
 });
 

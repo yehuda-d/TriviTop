@@ -1,4 +1,4 @@
-import { angleFor } from '../Wheel';
+import { angleFor, prizeLabel } from '../Wheel';
 
 const norm = (a: number) => ((a % 360) + 360) % 360;
 
@@ -12,4 +12,8 @@ test('each further segment needs one more segment of rotation back', () => {
 
 test('includes full turns for the animation', () => {
   expect(angleFor(0, 7, 5)).toBeGreaterThanOrEqual(5 * 360 - 360);
+});
+
+test('coin prizes are labelled with the coin icon', () => {
+  expect(prizeLabel({ type: 'coins', amount: 20 })).toBe('🪙20');
 });

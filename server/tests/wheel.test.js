@@ -24,15 +24,15 @@ test('pickPrize respects weights at the edges and in distribution', () => {
   const rng = makeRng(7);
   let fives = 0;
   for (let i = 0; i < 10000; i++) if (pickPrize(prizes, rng).index === 0) fives++;
-  expect(fives / 10000).toBeGreaterThan(0.28);
-  expect(fives / 10000).toBeLessThan(0.32);
+  expect(fives / 10000).toBeGreaterThan(0.23);
+  expect(fives / 10000).toBeLessThan(0.27);
 });
 
 test('GET /api/wheel hides weights and shows availability', async () => {
   const res = await request(app).get('/api/wheel').set(auth);
   expect(res.body.freeAvailable).toBe(true);
   expect(res.body.extraSpinsLeft).toBe(3);
-  expect(res.body.prizes).toHaveLength(7);
+  expect(res.body.prizes).toHaveLength(9);
   expect(JSON.stringify(res.body.prizes)).not.toMatch(/weight/);
 });
 
@@ -57,9 +57,9 @@ test('prize effects: diamonds, hint token, double xp', async () => {
   const spy = jest.spyOn(Math, 'random');
   spy.mockReturnValue(0); // 5 diamonds
   await request(app).post('/api/wheel/spin').set(auth).send({ payWith: 'free' });
-  spy.mockReturnValue(0.75); // weights 30+25+15=70 → hint (70..85)
+  spy.mockReturnValue(0.65); // cumulative 25+15+20=60 → hint (60..72)
   await request(app).post('/api/wheel/spin').set(auth).send({ payWith: 'ad', rewardId: await grantedReward() });
-  spy.mockReturnValue(0.9); // 85..95 → double xp
+  spy.mockReturnValue(0.93); // 89..97 → double xp
   await request(app).post('/api/wheel/spin').set(auth).send({ payWith: 'ad', rewardId: await grantedReward() });
   spy.mockRestore();
   const { rows: [u] } = await pool.query(

@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { seedPath } = require('./seed-path');
 const { seedGeoIfEmpty } = require('./generate-geo');
+const { deactivateNearDuplicates } = require('../src/questions/insert');
 
 const SEEDS_DIR = path.join(__dirname, '..', 'db', 'seeds');
 
@@ -11,6 +12,8 @@ async function seedAll(pool) {
   }
   await seedPath(pool);
   await seedGeoIfEmpty(pool);
+  const removed = await deactivateNearDuplicates(pool);
+  if (removed) console.log(`deactivated ${removed} near-duplicate questions`);
 }
 
 module.exports = { seedAll };
