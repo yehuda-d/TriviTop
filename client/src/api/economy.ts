@@ -1,7 +1,7 @@
 import { request } from './client';
 import type { PublicQuestion, User } from './types';
 
-export type AdPurpose = 'hint' | 'skip' | 'reveal' | 'wheel' | 'diamonds' | 'duel_entry' | 'revive';
+export type AdPurpose = 'hint' | 'skip' | 'reveal' | 'wheel' | 'diamonds' | 'duel_entry' | 'revive' | 'free_game';
 export type PayWith = 'diamonds' | 'token' | 'ad';
 export type HelperBody = { questionId: number; payWith: PayWith; rewardId?: string; requestId: string };
 export type DailyState = { available: boolean; streakDay: number; amount: number };

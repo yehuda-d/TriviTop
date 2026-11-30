@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
-import type { Topic } from '@/api/types';
+import type { FreeStatus, Topic } from '@/api/types';
+import { AdCancelledError } from '@/ads/ads';
 import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { startQuizAndGo } from '@/quiz/startQuiz';
+import { startFreeWithAd, startQuizAndGo } from '@/quiz/startQuiz';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 
@@ -21,6 +23,12 @@ export default function FreePlay() {
   const [difficulty, setDifficulty] = useState<1 | 2 | 3>(1);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<FreeStatus | null>(null);
+  const refreshStatus = useCallback(() => { api.freeStatus().then(setStatus).catch(() => {}); }, []);
+  // Coming back from a game: games left and personal bests changed.
+  useFocusEffect(refreshStatus);
+  const gamesLeft = status ? Math.max(0, status.gamesLimit - status.gamesToday) : null;
+  const needAd = gamesLeft === 0;
 
   const fetchTopics = () => {
     api.getTopics().then(setTopics).catch(e => setLoadError(messageOf(e)));
@@ -33,9 +41,11 @@ export default function FreePlay() {
     setBusy(true);
     setNotice(null);
     try {
-      await startQuizAndGo({ mode: 'free', topicId, difficulty });
+      if (needAd) await startFreeWithAd({ mode: 'free', topicId, difficulty });
+      else await startQuizAndGo({ mode: 'free', topicId, difficulty });
     } catch (e) {
-      setNotice(messageOf(e));
+      if (e instanceof ApiError && e.code === 'free_limit') refreshStatus();
+      else if (!(e instanceof AdCancelledError)) setNotice(e instanceof ApiError ? e.userMessage : strings.adFailed);
     } finally {
       setBusy(false);
     }
@@ -59,6 +69,7 @@ export default function FreePlay() {
             >
               <Text style={styles.topicIcon}>{t.icon}</Text>
               <Text style={styles.topicName} numberOfLines={2}>{t.name}</Text>
+              {status?.bests[t.id] ? <Text style={styles.best}>{`🔥 ${status.bests[t.id]}`}</Text> : null}
             </Pressable>
           ))}
         </View>
@@ -71,8 +82,11 @@ export default function FreePlay() {
           </Pressable>
         ))}
       </View>
+      {gamesLeft !== null && status ? (
+        <Text style={styles.games}>{needAd ? strings.freeGamesDone : strings.freeGamesLeft(gamesLeft, status.gamesLimit)}</Text>
+      ) : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      <GoldButton title={strings.start} onPress={start} disabled={!topicId || busy} />
+      <GoldButton title={needAd ? strings.watchToPlay : strings.start} onPress={start} disabled={!topicId || busy} />
     </ScrollView>
   );
 }
@@ -94,5 +108,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', backgroundColor: 'rgba(30,58,138,0.45)',
   },
   segText: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldLight },
+  best: { fontFamily: fonts.bold, fontSize: 12, color: colors.textMuted },
+  games: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldLight, textAlign: 'center' },
   notice: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },
 });

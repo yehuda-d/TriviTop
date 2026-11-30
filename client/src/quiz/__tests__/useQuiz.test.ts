@@ -6,6 +6,10 @@ jest.mock('@/api/client', () => ({
   ApiError: jest.requireActual('@/api/client').ApiError,
   api: {
     answer: jest.fn(async () => ({ correct: true, correctAnswer: 'א', explanation: null })),
+    moreQuestions: jest.fn(async () => ({
+      questions: Array.from({ length: 10 }, (_, i) => ({ id: 100 + i, text: `נוספת${i}`, answers: ['א', 'ב', 'ג', 'ד'], imageUrl: null })),
+      exhausted: false,
+    })),
     finishQuiz: jest.fn(async () => ({ correct: 10, total: 10, stars: 3, prevStars: 0, diamondsEarned: 20, xpEarned: 100, user: { id: 1, nickname: 'x', avatar: '🦁', diamonds: 120, xp: 100 } })),
   },
 }));
@@ -158,4 +162,40 @@ test('giving up after failing finishes the quiz', async () => {
   await act(async () => { result.current.giveUp(); });
   expect(api.finishQuiz).toHaveBeenCalledTimes(1);
   expect(result.current.state).toBe('done');
+});
+
+describe('endless free play', () => {
+  const endlessStart: StartQuizResponse = { ...start, endless: true, lives: null, topicBest: 4 };
+
+  test('tracks the streak and fetches the next batch near the end, then keeps going', async () => {
+    api.answer.mockImplementation(async () => ({ correct: true, correctAnswer: 'א', explanation: null, streak: 1, bestStreak: 1, reward: null }));
+    const { result } = await renderHook(() => useQuiz(endlessStart));
+    for (let i = 0; i < 10; i++) {
+      await act(async () => { result.current.choose('א'); });
+      await act(async () => { result.current.next(); });
+    }
+    expect(api.moreQuestions).toHaveBeenCalledTimes(1);
+    expect(api.finishQuiz).not.toHaveBeenCalled();
+    expect(result.current.index).toBe(10);
+    expect(result.current.question.id).toBe(100);
+    expect(result.current.streak).toBe(1);
+  });
+
+  test('when the topic runs out of questions the game finishes', async () => {
+    api.answer.mockImplementation(async () => ({ correct: true, correctAnswer: 'א', explanation: null, streak: 1, bestStreak: 1, reward: null }));
+    api.moreQuestions.mockResolvedValue({ questions: [], exhausted: true });
+    const { result } = await renderHook(() => useQuiz(endlessStart));
+    for (let i = 0; i < 10; i++) {
+      await act(async () => { result.current.choose('א'); });
+      await act(async () => { result.current.next(); });
+    }
+    expect(api.finishQuiz).toHaveBeenCalledTimes(1);
+  });
+
+  test('endGame finishes at any time', async () => {
+    const { result } = await renderHook(() => useQuiz(endlessStart));
+    await act(async () => { result.current.endGame(); });
+    expect(api.finishQuiz).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toBe('done');
+  });
 });

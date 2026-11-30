@@ -6,10 +6,13 @@ import { economy, type PayWith } from '@/api/economy';
 import type { AnswerResponse, FinishResponse, HelperKind, PublicQuestion, StartQuizResponse, User } from '@/api/types';
 import { strings } from '@/strings/he';
 
-export type QuizState = 'answering' | 'submitting' | 'feedback' | 'failed' | 'finishing' | 'done';
+export type QuizState = 'answering' | 'submitting' | 'feedback' | 'loading' | 'failed' | 'finishing' | 'done';
+
+// Endless free play (start.endless): no lives, questions arrive in batches, the player ends the game.
+const FETCH_MORE_WHEN_LEFT = 3;
 
 export function useQuiz(start: StartQuizResponse) {
-  const total = start.questions.length;
+  const endless = !!start.endless;
   const [index, setIndex] = useState(0);
   const [state, setStateRaw] = useState<QuizState>('answering');
   const [secondsLeft, setSecondsLeft] = useState(start.questionSeconds);
@@ -29,6 +32,34 @@ export function useQuiz(start: StartQuizResponse) {
   const [questions, setQuestions] = useState<PublicQuestion[]>(() => [...start.questions]);
   const questionsRef = useRef<PublicQuestion[]>(questions);
   const question = questions[index];
+  const total = questions.length;
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const moreRef = useRef<Promise<boolean> | null>(null);
+  const exhaustedRef = useRef(false);
+
+  // Next batch of an endless game; resolves true when questions were added.
+  const fetchMore = useCallback((): Promise<boolean> => {
+    if (exhaustedRef.current) return Promise.resolve(false);
+    if (moreRef.current) return moreRef.current;
+    moreRef.current = api.moreQuestions(start.sessionId)
+      .then((r) => {
+        if (r.exhausted || !r.questions.length) exhaustedRef.current = true;
+        if (!r.questions.length) return false;
+        questionsRef.current = [...questionsRef.current, ...r.questions];
+        setQuestions(questionsRef.current);
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => { moreRef.current = null; });
+    return moreRef.current;
+  }, [start.sessionId]);
+
+  const trackStreak = useCallback((res: Pick<AnswerResponse, 'streak' | 'bestStreak'>) => {
+    if (typeof res.streak === 'number') setStreak(res.streak);
+    if (typeof res.bestStreak === 'number') setBestStreak(res.bestStreak);
+    if (endless && questionsRef.current.length - (indexRef.current + 1) <= FETCH_MORE_WHEN_LEFT) fetchMore();
+  }, [endless, fetchMore]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [used, setUsed] = useState<Record<HelperKind, number>>({ hint: 0, skip: 0, reveal: 0 });
@@ -37,8 +68,8 @@ export function useQuiz(start: StartQuizResponse) {
   const requestIdsRef = useRef(new Map<string, string>());
   const pausedRef = useRef<number | null>(null); // ms left while paused (paywall / rewarded ad)
 
-  const submit = useCallback(async (answer: string | null) => {
-    if (stateRef.current !== 'answering') return;
+  const submit = useCallback(async (answer: string | null): Promise<AnswerResponse | undefined> => {
+    if (stateRef.current !== 'answering') return undefined;
     setState('submitting');
     setSelected(answer);
     setError(null);
@@ -46,13 +77,16 @@ export function useQuiz(start: StartQuizResponse) {
       const res = await api.answer(start.sessionId, questionsRef.current[indexRef.current].id, answer);
       setFeedback(res);
       if (typeof res.lives === 'number') setLives(res.lives);
+      trackStreak(res);
       setState(res.failed ? 'failed' : 'feedback');
+      return res;
     } catch (e) {
       // The server already has an answer (our earlier response was lost): show its stored feedback.
       if (e instanceof ApiError && e.code === 'already_answered' && e.data) {
-        const { correct, correctAnswer, explanation, lives: l, failed } = e.data as AnswerResponse;
+        const { correct, correctAnswer, explanation, lives: l, failed, streak: st, bestStreak: bs } = e.data as AnswerResponse;
         setFeedback({ correct, correctAnswer, explanation });
         if (typeof l === 'number') setLives(l);
+        trackStreak({ streak: st, bestStreak: bs });
         setState(failed ? 'failed' : 'feedback');
         return;
       }
@@ -60,9 +94,10 @@ export function useQuiz(start: StartQuizResponse) {
       setSelected(null);
       setState('answering');
     }
-  }, [start]);
+  }, [start, trackStreak]);
 
   const finish = useCallback(async () => {
+    const before = stateRef.current;
     setState('finishing');
     setError(null);
     try {
@@ -71,15 +106,26 @@ export function useQuiz(start: StartQuizResponse) {
       setState('done');
     } catch (e) {
       setError(e instanceof ApiError ? e.userMessage : strings.errorGeneric);
-      setState('feedback');
+      setState(before === 'answering' ? 'answering' : 'feedback');
     }
   }, [start]);
 
-  const next = useCallback(() => {
+  const next = useCallback(async () => {
     if (stateRef.current !== 'feedback') return;
-    if (indexRef.current >= total - 1) {
-      finish();
-      return;
+    if (indexRef.current >= questionsRef.current.length - 1) {
+      if (!endless || exhaustedRef.current) {
+        finish();
+        return;
+      }
+      setState('loading');
+      setError(null);
+      const added = await fetchMore();
+      if (!added) {
+        if (exhaustedRef.current) { finish(); return; }
+        setError(strings.errorNetwork);
+        setState('feedback');
+        return;
+      }
     }
     indexRef.current += 1;
     setIndex(indexRef.current);
@@ -89,7 +135,13 @@ export function useQuiz(start: StartQuizResponse) {
     setRevealed(null);
     setSecondsLeft(start.questionSeconds);
     setState('answering');
-  }, [finish, start.questionSeconds, total]);
+  }, [endless, fetchMore, finish, start.questionSeconds]);
+
+  // Endless game: the player decides when to stop.
+  const endGame = useCallback(() => {
+    if (stateRef.current !== 'answering' && stateRef.current !== 'feedback') return;
+    finish();
+  }, [finish]);
 
   // Deadline-based: time keeps running while the app is minimized (anti-cheat), even if the OS
   // pauses JS timers in the background — the next tick or AppState change catches up.
@@ -181,5 +233,6 @@ export function useQuiz(start: StartQuizResponse) {
   return {
     question, index, total, secondsLeft, state, selected, feedback, result, error,
     removed, revealed, used, lives, choose: submit, next, applyHelper, pauseTimer, resumeTimer, revive, giveUp,
+    endless, streak, bestStreak, endGame,
   };
 }
