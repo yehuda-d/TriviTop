@@ -107,7 +107,7 @@ export default function Home() {
         />
         <View style={styles.grid}>
           <View style={styles.cell}><GoldButton variant="outline" title={`🎯 ${strings.freePlay}`} onPress={() => router.push('/free-play')} /></View>
-          <View style={styles.cell}><GoldButton variant="outline" title={`⚔️ ${strings.duel}`} subtitle={strings.soon} disabled onPress={() => {}} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" title={`⚔️ ${strings.duel}`} onPress={() => router.push('/duel')} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`🎡 ${strings.wheel}`} onPress={() => router.push('/wheel')} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`🔄 ${strings.reverse}`} onPress={() => router.push({ pathname: '/free-play', params: { reverse: '1' } })} /></View>
         </View>
