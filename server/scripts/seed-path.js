@@ -19,7 +19,7 @@ function buildPathLevels(topics) {
       idx,
       topic_id: n % 4 === 0 ? null : topics[(n - 1) % topics.length].id,
       difficulty_mix: isBoss ? (WORLD_MIX[world] || FINAL_BOSS_MIX) : WORLD_MIX[world - 1],
-      is_reverse: false,
+      is_reverse: idx % 5 === 0 && !isBoss,
       is_boss: isBoss,
     });
   }

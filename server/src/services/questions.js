@@ -98,14 +98,39 @@ function shuffle(arr) {
   return a;
 }
 
-function publicQuestion(row) {
+// Reverse mode shows the correct answer and one wrong answer: far-fetched for easy questions, close for hard ones.
+function pickReverseWrong(row) {
+  const want = { 1: 1, 2: 2, 3: 3 }[row.difficulty] || 2;
+  const dist = (w) => Math.abs((w.closeness ?? 2) - want);
+  const best = Math.min(...row.wrong_answers.map(dist));
+  const pool = row.wrong_answers.filter(w => dist(w) === best);
+  return pool[Math.floor(Math.random() * pool.length)].text;
+}
+
+// reverseWrong: in reverse mode, the wrong answer shown next to the correct one (and the one to pick).
+function publicQuestion(row, reverseWrong = null) {
   return {
     id: row.id,
     text: row.text,
-    answers: shuffle([row.correct_answer, ...row.wrong_answers.map(w => w.text)]),
+    answers: reverseWrong
+      ? shuffle([row.correct_answer, reverseWrong])
+      : shuffle([row.correct_answer, ...row.wrong_answers.map(w => w.text)]),
     // Opaque URL: the real image URL (e.g. flagcdn .../fr.png) would reveal the answer.
     imageUrl: row.image_url ? `/api/images/questions/${row.id}` : null,
   };
 }
 
-module.exports = { pickQuestions, publicQuestion, shuffle, splitCount, NotEnoughQuestionsError };
+// Public questions for a session, in the given order; in reverse mode also the wrong answer chosen per question.
+function presentQuestions(rows, ids, reverse) {
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const wrongs = {};
+  const questions = ids.map((id) => {
+    const row = byId.get(id);
+    if (!reverse) return publicQuestion(row);
+    wrongs[id] = pickReverseWrong(row);
+    return publicQuestion(row, wrongs[id]);
+  });
+  return { questions, wrongs };
+}
+
+module.exports = { pickQuestions, publicQuestion, presentQuestions, pickReverseWrong, shuffle, splitCount, NotEnoughQuestionsError };

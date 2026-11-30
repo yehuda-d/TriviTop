@@ -2,7 +2,8 @@ const { Router } = require('express');
 const pool = require('../db');
 const { requireUser, publicUser } = require('../auth');
 const { getConfig } = require('../config');
-const { pickQuestions, publicQuestion, NotEnoughQuestionsError } = require('../services/questions');
+const { pickQuestions, presentQuestions, NotEnoughQuestionsError } = require('../services/questions');
+const { addPoints } = require('../services/points');
 const { applyDiamonds } = require('../services/diamonds');
 const { starsForMistakes, pathReward, streakReward } = require('../services/rewards');
 const { consumeReward, AdNotVerifiedError } = require('../services/adRewards');
@@ -29,10 +30,11 @@ async function freeGamesToday(db, userId) {
 
 router.get('/free-status', async (req, res) => {
   const gamesLimit = await getConfig('free_games_per_day');
-  const { rows } = await pool.query('SELECT topic_id, best_streak FROM free_bests WHERE user_id = $1', [req.user.id]);
+  const { rows } = await pool.query('SELECT topic_id, best_streak, reverse FROM free_bests WHERE user_id = $1', [req.user.id]);
   res.json({
     gamesToday: await freeGamesToday(pool, req.user.id), gamesLimit,
-    bests: Object.fromEntries(rows.map(r => [r.topic_id, r.best_streak])),
+    bests: Object.fromEntries(rows.filter(r => !r.reverse).map(r => [r.topic_id, r.best_streak])),
+    reverseBests: Object.fromEntries(rows.filter(r => r.reverse).map(r => [r.topic_id, r.best_streak])),
   });
 });
 
@@ -44,14 +46,14 @@ async function lockSession(client, id, userId) {
 }
 
 async function resolveStart(req) {
-  const { mode, topicId, difficulty, levelId } = req.body || {};
+  const { mode, topicId, difficulty, levelId, reverse } = req.body || {};
   if (mode === 'free') {
     if (!isPosInt(topicId) || ![1, 2, 3].includes(difficulty)) return { error: [400, 'invalid_request'] };
     const { rows } = await pool.query('SELECT id FROM topics WHERE id = $1 AND is_active', [topicId]);
     if (!rows.length) return { error: [400, 'invalid_request'] };
     return {
       mode, pick: { topicId, difficultyMix: { [difficulty]: 100 } },
-      fields: { level_id: null, topic_id: topicId, difficulty },
+      fields: { level_id: null, topic_id: topicId, difficulty }, reverse: reverse === true,
       count: await getConfig('free_batch'), seconds: await getConfig('question_seconds'),
       gamesLimit: await getConfig('free_games_per_day'),
     };
@@ -61,19 +63,19 @@ async function resolveStart(req) {
     const levels = await loadPath(pool, req.user.id);
     const level = levels.find(l => l.id === levelId);
     if (!level) return { error: [404, 'not_found'] };
-    const { rows: [row] } = await pool.query('SELECT topic_id, difficulty_mix FROM path_levels WHERE id = $1', [levelId]);
+    const { rows: [row] } = await pool.query('SELECT topic_id, difficulty_mix, is_reverse FROM path_levels WHERE id = $1', [levelId]);
     const fields = { level_id: levelId, topic_id: row.topic_id, difficulty: null };
     if (mode === 'path') {
       if (!level.unlocked) return { error: [403, 'level_locked'] };
       return {
-        mode, pick: { topicId: row.topic_id, difficultyMix: row.difficulty_mix }, fields,
+        mode, pick: { topicId: row.topic_id, difficultyMix: row.difficulty_mix }, fields, reverse: row.is_reverse,
         count: await getConfig('quiz_length'), seconds: await getConfig('question_seconds'),
       };
     }
     // Master level: unlocked once the level itself is passed.
     if (level.stars < 1) return { error: [403, 'master_locked'] };
     return {
-      mode, pick: { topicId: row.topic_id, difficultyMix: await getConfig('master_difficulty_mix') }, fields,
+      mode, pick: { topicId: row.topic_id, difficultyMix: await getConfig('master_difficulty_mix') }, fields, reverse: false,
       count: await getConfig('master_quiz_length'), seconds: await getConfig('master_question_seconds'),
     };
   }
@@ -101,7 +103,8 @@ router.post('/start', async (req, res) => {
           await consumeReward(client, req.user.id, rewardId, 'free_game');
         }
         const { rows: [b] } = await client.query(
-          'SELECT best_streak FROM free_bests WHERE user_id = $1 AND topic_id = $2', [req.user.id, plan.fields.topic_id]);
+          'SELECT best_streak FROM free_bests WHERE user_id = $1 AND topic_id = $2 AND reverse = $3',
+          [req.user.id, plan.fields.topic_id, plan.reverse]);
         prevBest = b ? b.best_streak : 0;
       }
       const picked = await pickQuestions(client, { userId: req.user.id, count: plan.count, ...plan.pick });
@@ -109,17 +112,19 @@ router.post('/start', async (req, res) => {
       const byId = new Map(rows.map(r => [r.id, r]));
       // Easier questions first, so difficulty rises within the quiz too.
       const ids = [...picked].sort((a, b) => byId.get(a).difficulty - byId.get(b).difficulty);
+      const { questions, wrongs } = presentQuestions(rows, ids, plan.reverse);
       const { rows: [session] } = await client.query(
-        `INSERT INTO quiz_sessions (user_id, mode, level_id, topic_id, difficulty, question_ids, lives, prev_best)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [req.user.id, plan.mode, plan.fields.level_id, plan.fields.topic_id, plan.fields.difficulty, ids, lives, prevBest]
+        `INSERT INTO quiz_sessions (user_id, mode, level_id, topic_id, difficulty, question_ids, lives, prev_best, reverse, reverse_wrong)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [req.user.id, plan.mode, plan.fields.level_id, plan.fields.topic_id, plan.fields.difficulty, ids, lives, prevBest,
+          plan.reverse, JSON.stringify(wrongs)]
       );
       return {
         status: 201,
         body: {
           sessionId: session.id, mode: plan.mode, levelId: plan.fields.level_id, questionSeconds: plan.seconds,
-          lives: endless ? null : lives, endless, topicBest: endless ? prevBest : null,
-          reviveCost, helperCosts, limits, questions: ids.map(id => publicQuestion(byId.get(id))),
+          lives: endless ? null : lives, endless, reverse: plan.reverse, topicBest: endless ? prevBest : null,
+          reviveCost, helperCosts, limits, questions,
         },
       };
     });
@@ -146,6 +151,8 @@ router.post('/:id/answer', async (req, res) => {
     if (session.result) return { status: 400, body: { error: 'session_finished' } };
     if (!session.question_ids.includes(questionId)) return { status: 400, body: { error: 'question_not_in_session' } };
     const { rows: [q] } = await client.query('SELECT correct_answer, explanation FROM questions WHERE id = $1', [questionId]);
+    // Reverse mode: the answer to pick is the wrong one this session showed.
+    if (session.reverse) q.correct_answer = session.reverse_wrong[questionId];
     const previous = session.answers[questionId];
     if (previous) {
       // Lets a client whose first response was lost recover the stored feedback; the score is unchanged.
@@ -186,7 +193,7 @@ async function answerEndless(client, session, questionId, answer, correct, q, cf
     const { rows: [u] } = await client.query('SELECT double_xp_until > now() AS double_xp FROM users WHERE id = $1', [session.user_id]);
     if (u.double_xp) reward.xp *= 2;
     if (reward.diamonds > 0) await applyDiamonds(client, session.user_id, reward.diamonds, 'free_streak', session.id);
-    await client.query('UPDATE users SET xp = xp + $2 WHERE id = $1', [session.user_id, reward.xp]);
+    await addPoints(client, session.user_id, reward.xp);
   }
   await client.query(
     `UPDATE quiz_sessions SET answers = answers || $2::jsonb, streak = $3, best_streak = $4,
@@ -195,9 +202,9 @@ async function answerEndless(client, session, questionId, answer, correct, q, cf
       reward ? reward.diamonds : 0, reward ? reward.xp : 0]);
   if (bestStreak > session.best_streak) {
     await client.query(
-      `INSERT INTO free_bests (user_id, topic_id, best_streak) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id, topic_id) DO UPDATE SET best_streak = GREATEST(free_bests.best_streak, EXCLUDED.best_streak), updated_at = now()`,
-      [session.user_id, session.topic_id, bestStreak]);
+      `INSERT INTO free_bests (user_id, topic_id, reverse, best_streak) VALUES ($1, $2, $4, $3)
+       ON CONFLICT (user_id, topic_id, reverse) DO UPDATE SET best_streak = GREATEST(free_bests.best_streak, EXCLUDED.best_streak), updated_at = now()`,
+      [session.user_id, session.topic_id, bestStreak, session.reverse]);
   }
   return {
     status: 200,
@@ -228,10 +235,12 @@ router.post('/:id/more', async (req, res) => {
       }
     }
     if (!picked.length) return { status: 200, body: { questions: [], exhausted: true } };
-    await client.query('UPDATE quiz_sessions SET question_ids = question_ids || $2::int[] WHERE id = $1', [session.id, picked]);
     const { rows } = await client.query('SELECT * FROM questions WHERE id = ANY($1)', [picked]);
-    const byId = new Map(rows.map(r => [r.id, r]));
-    return { status: 200, body: { questions: picked.map(id => publicQuestion(byId.get(id))), exhausted: false } };
+    const { questions, wrongs } = presentQuestions(rows, picked, session.reverse);
+    await client.query(
+      'UPDATE quiz_sessions SET question_ids = question_ids || $2::int[], reverse_wrong = reverse_wrong || $3::jsonb WHERE id = $1',
+      [session.id, picked, JSON.stringify(wrongs)]);
+    return { status: 200, body: { questions, exhausted: false } };
   });
   res.status(out.status).json(out.body);
 });
@@ -331,11 +340,12 @@ router.post('/:id/finish', async (req, res) => {
       noAds: before.no_ads, completedLevels: before.completed_levels,
       quizzesSinceAd: before.quizzes_since_ad, lastInterstitialAt: before.last_interstitial_at,
     }, cfg);
+    if (!endless) await addPoints(client, req.user.id, xpEarned);
     const { rows: [user] } = await client.query(
-      `UPDATE users SET xp = xp + $2,
-         quizzes_since_ad = CASE WHEN $3 THEN 0 ELSE quizzes_since_ad + 1 END,
-         last_interstitial_at = CASE WHEN $3 THEN now() ELSE last_interstitial_at END
-       WHERE id = $1 RETURNING *`, [req.user.id, endless ? 0 : xpEarned, interstitial]);
+      `UPDATE users SET
+         quizzes_since_ad = CASE WHEN $2 THEN 0 ELSE quizzes_since_ad + 1 END,
+         last_interstitial_at = CASE WHEN $2 THEN now() ELSE last_interstitial_at END
+       WHERE id = $1 RETURNING *`, [req.user.id, interstitial]);
     const result = {
       mode: session.mode, levelId: session.level_id,
       correct, total, stars, prevStars, failed, masterPassed,
@@ -345,9 +355,10 @@ router.post('/:id/finish', async (req, res) => {
     };
     if (endless) {
       const { rows: [b] } = await client.query(
-        'SELECT best_streak FROM free_bests WHERE user_id = $1 AND topic_id = $2', [req.user.id, session.topic_id]);
+        'SELECT best_streak FROM free_bests WHERE user_id = $1 AND topic_id = $2 AND reverse = $3',
+        [req.user.id, session.topic_id, session.reverse]);
       Object.assign(result, {
-        bestStreak: session.best_streak, topicBest: b ? b.best_streak : 0, newRecord: session.best_streak > session.prev_best,
+        reverse: session.reverse, bestStreak: session.best_streak, topicBest: b ? b.best_streak : 0, newRecord: session.best_streak > session.prev_best,
       });
     }
     await client.query('UPDATE quiz_sessions SET result = $2, finished_at = now() WHERE id = $1', [session.id, JSON.stringify(result)]);

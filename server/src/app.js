@@ -36,5 +36,13 @@ app.use('/api/daily', require('./routes/daily'));
 app.use('/api/ads', require('./routes/ads'));
 app.use('/api/images', require('./routes/images'));
 app.use('/api/questions', require('./routes/questions'));
+app.use('/api/leaderboard', require('./routes/leaderboard'));
+
+// Unexpected errors: log them (Render logs) and answer JSON instead of Express's HTML page.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error(`${req.method} ${req.originalUrl}`, err);
+  res.status(500).json({ error: 'server_error' });
+});
 
 module.exports = app;
