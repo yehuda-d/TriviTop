@@ -87,7 +87,7 @@ test('skip replaces the question in place with a new one from the same topic, on
   expect(rep.answers).toHaveLength(4);
   expect(JSON.stringify(rep)).not.toMatch(/correct|wrong_answers/);
   const { rows: [s] } = await pool.query('SELECT question_ids FROM quiz_sessions WHERE id = $1', [sessionId]);
-  expect(s.question_ids).toHaveLength(15);
+  expect(s.question_ids).toHaveLength(10);
   expect(s.question_ids[2]).toBe(rep.id);
   expect(await diamonds()).toBe(170);
   expect((await post('skip', { questionId: questions[3].id, payWith: 'diamonds', requestId: reqId() })).status).toBe(409);

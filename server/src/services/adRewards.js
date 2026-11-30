@@ -3,7 +3,9 @@ const { TODAY_IL, dateIL } = require('./israelDate');
 class DailyLimitError extends Error { constructor() { super('daily ad limit'); this.name = 'DailyLimitError'; } }
 class AdNotVerifiedError extends Error { constructor() { super('ad not verified'); this.name = 'AdNotVerifiedError'; } }
 
-const PURPOSES = ['hint', 'skip', 'reveal', 'wheel', 'diamonds', 'duel_entry', 'revive'];
+const PURPOSES = ['hint', 'skip', 'reveal', 'wheel', 'diamonds', 'duel_entry', 'revive', 'free_game'];
+// Purposes outside the daily ad limit (extra free-play games: as many videos as the player wants).
+const UNLIMITED = ['free_game'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Abandoned ads leave pending intents; allow some slack before refusing new ones.
 const PENDING_SLACK = 2;
@@ -11,7 +13,7 @@ const PENDING_SLACK = 2;
 async function todayCounts(client, userId) {
   const { rows: [r] } = await client.query(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE status <> 'pending')::int AS used
-     FROM ad_rewards WHERE user_id = $1 AND ${dateIL('created_at')} = ${TODAY_IL}`, [userId]);
+     FROM ad_rewards WHERE user_id = $1 AND purpose <> ALL($2) AND ${dateIL('created_at')} = ${TODAY_IL}`, [userId, UNLIMITED]);
   return r;
 }
 
@@ -20,8 +22,10 @@ async function todayCounts(client, userId) {
 // `limit` is read by the caller before the transaction (config reads need their own pool connection).
 async function createIntent(client, user, purpose, ref, limit) {
   const { rows: [locked] } = await client.query('SELECT no_ads FROM users WHERE id = $1 FOR UPDATE', [user.id]);
-  const { total, used } = await todayCounts(client, user.id);
-  if (used >= limit || total >= limit * PENDING_SLACK) throw new DailyLimitError();
+  if (!UNLIMITED.includes(purpose)) {
+    const { total, used } = await todayCounts(client, user.id);
+    if (used >= limit || total >= limit * PENDING_SLACK) throw new DailyLimitError();
+  }
   const granted = locked.no_ads === true;
   const { rows: [row] } = await client.query(
     `INSERT INTO ad_rewards (user_id, purpose, ref, status, granted_at)
@@ -34,12 +38,14 @@ async function createIntent(client, user, purpose, ref, limit) {
 // Must run inside a transaction (locks the owner row).
 async function grantReward(client, rewardId, transactionId, limit) {
   if (!UUID_RE.test(rewardId || '') || !transactionId) return false;
-  const { rows: [reward] } = await client.query('SELECT user_id, status, ssv_transaction_id FROM ad_rewards WHERE id = $1', [rewardId]);
+  const { rows: [reward] } = await client.query('SELECT user_id, purpose, status, ssv_transaction_id FROM ad_rewards WHERE id = $1', [rewardId]);
   if (!reward) return false;
   if (reward.status !== 'pending') return reward.ssv_transaction_id === transactionId;
   await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [reward.user_id]);
-  const { used } = await todayCounts(client, reward.user_id);
-  if (used >= limit) return false;
+  if (!UNLIMITED.includes(reward.purpose)) {
+    const { used } = await todayCounts(client, reward.user_id);
+    if (used >= limit) return false;
+  }
   const upd = await client.query(
     `UPDATE ad_rewards SET status = 'granted', granted_at = now(), ssv_transaction_id = $2
      WHERE id = $1 AND status = 'pending' RETURNING id`, [rewardId, transactionId]);

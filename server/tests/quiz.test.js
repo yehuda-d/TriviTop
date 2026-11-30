@@ -82,7 +82,7 @@ test("another user's session returns 404", async () => {
   expect((await request(app).post('/api/quiz/not-a-uuid/finish').set(auth)).status).toBe(404);
 });
 
-test('free play: rewards and no progress row; 409 when not enough questions', async () => {
+test('free play: streak rewards and no progress row; 409 when not enough questions', async () => {
   const topicId = (await pool.query("SELECT id FROM topics WHERE slug = 'history'")).rows[0].id;
   const start = await request(app).post('/api/quiz/start').set(auth).send({ mode: 'free', topicId, difficulty: 1 });
   expect(start.status).toBe(201);
@@ -91,7 +91,7 @@ test('free play: rewards and no progress row; 409 when not enough questions', as
     await request(app).post(`/api/quiz/${sessionId}/answer`).set(auth).send({ questionId: q.id, answer: await correctAnswer(q.id) });
   }
   const fin = await request(app).post(`/api/quiz/${sessionId}/finish`).set(auth);
-  expect(fin.body).toMatchObject({ correct: 7, stars: 1, diamondsEarned: 3, xpEarned: 35 });
+  expect(fin.body).toMatchObject({ correct: 7, total: 7, stars: 0, diamondsEarned: 5, xpEarned: 25, bestStreak: 7 });
   expect((await pool.query('SELECT count(*)::int AS n FROM user_level_progress')).rows[0].n).toBe(0);
 
   const sportsId = (await pool.query("SELECT id FROM topics WHERE slug = 'sports'")).rows[0].id;

@@ -15,11 +15,13 @@ function pathReward({ prevStars, newStars, correct }, cfg) {
   };
 }
 
-function freeReward({ correct }, cfg) {
+// Endless free play: every N correct answers in a row pays XP and diamonds; diamonds stop at the daily cap.
+function streakReward(streak, earnedToday, cfg) {
+  if (streak <= 0 || streak % cfg.free_streak_every !== 0) return { diamonds: 0, xp: 0 };
   return {
-    diamonds: Math.floor(correct * cfg.free_diamonds_per_correct),
-    xp: correct * cfg.free_xp_per_correct,
+    diamonds: Math.max(0, Math.min(cfg.free_streak_diamonds, cfg.free_daily_diamond_cap - earnedToday)),
+    xp: cfg.free_streak_xp,
   };
 }
 
-module.exports = { starsFor, starsForMistakes, pathReward, freeReward };
+module.exports = { starsFor, starsForMistakes, pathReward, streakReward };
