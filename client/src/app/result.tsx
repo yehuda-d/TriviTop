@@ -83,7 +83,7 @@ export default function ResultScreen() {
       ) : null}
       <Text style={styles.score}>{`${result.correct}/${result.total}`}</Text>
       <Text style={styles.reward}>{`+${result.diamondsEarned} 💎`}</Text>
-      <Text style={styles.xp}>{`+${result.xpEarned} XP`}</Text>
+      <Text style={styles.xp}>{strings.points(result.xpEarned)}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.buttons}>
         <GoldButton

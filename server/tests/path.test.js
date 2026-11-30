@@ -15,6 +15,7 @@ test('buildPathLevels builds 100 levels with 5 bosses and mix every 4th', () => 
   expect(levels.filter(l => l.is_boss)).toHaveLength(5);
   expect(levels[3].topic_id).toBeNull();
   expect(levels[0]).toMatchObject({ world: 1, idx: 1, topic_id: 1, difficulty_mix: { 1: 80, 2: 20, 3: 0 }, is_reverse: false });
+  expect(levels[4].is_reverse).toBe(true);
   expect(levels[99]).toMatchObject({ world: 5, idx: 20, is_boss: true, topic_id: null });
 });
 

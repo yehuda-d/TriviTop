@@ -133,6 +133,8 @@ function Quiz({ start }: { start: StartQuizResponse }) {
         </View>
       ) : null}
 
+      {start.reverse ? <Text style={styles.reverseBanner}>{strings.reverseBanner}</Text> : null}
+
       {question.imageUrl ? (
         <View style={styles.flagCard}>
           <Image source={{ uri: question.imageUrl.startsWith('/') ? `${API_URL}${question.imageUrl}` : question.imageUrl }} style={styles.flag} contentFit="contain" />
@@ -213,6 +215,10 @@ const styles = StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 18, gap: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hearts: { fontSize: 16, letterSpacing: 2 },
+  reverseBanner: {
+    fontFamily: fonts.black, fontSize: 18, color: colors.navy, textAlign: 'center', backgroundColor: colors.goldLight,
+    borderRadius: radius.md, paddingVertical: 6, overflow: 'hidden',
+  },
   streak: { fontFamily: fonts.black, fontSize: 22, color: colors.goldLight },
   rewardCard: {
     borderRadius: radius.md, borderWidth: 2, borderColor: colors.goldLight, backgroundColor: 'rgba(245,158,11,0.2)',

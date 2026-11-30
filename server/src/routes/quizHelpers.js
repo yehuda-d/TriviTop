@@ -3,7 +3,7 @@ const { requireUser, publicUser } = require('../auth');
 const { getConfig } = require('../config');
 const { withTransaction } = require('../services/tx');
 const { payForAction, PaymentError } = require('../services/payment');
-const { pickQuestions, publicQuestion, shuffle, NotEnoughQuestionsError } = require('../services/questions');
+const { pickQuestions, presentQuestions, shuffle, NotEnoughQuestionsError } = require('../services/questions');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,15 +38,19 @@ async function performSkip(client, session, question, userId) {
     throw err;
   }
   const index = session.question_ids.indexOf(question.id);
-  await client.query('UPDATE quiz_sessions SET question_ids[$2] = $3 WHERE id = $1', [session.id, index + 1, ids[0]]);
-  const { rows: [row] } = await client.query('SELECT * FROM questions WHERE id = $1', [ids[0]]);
-  return { replacement: publicQuestion(row) };
+  const { rows } = await client.query('SELECT * FROM questions WHERE id = $1', [ids[0]]);
+  const { questions: [replacement], wrongs } = presentQuestions(rows, ids, session.reverse);
+  await client.query('UPDATE quiz_sessions SET question_ids[$2] = $3, reverse_wrong = reverse_wrong || $4::jsonb WHERE id = $1',
+    [session.id, index + 1, ids[0], JSON.stringify(wrongs)]);
+  return { replacement };
 }
 
 async function performReveal(client, session, question) {
-  if (session.revealed.includes(question.id)) return { correctAnswer: question.correct_answer, alreadyPaid: true };
+  // Reverse mode: reveal the answer to pick, i.e. the wrong one shown.
+  const correctAnswer = session.reverse ? session.reverse_wrong[question.id] : question.correct_answer;
+  if (session.revealed.includes(question.id)) return { correctAnswer, alreadyPaid: true };
   await client.query('UPDATE quiz_sessions SET revealed = array_append(revealed, $2) WHERE id = $1', [session.id, question.id]);
-  return { correctAnswer: question.correct_answer };
+  return { correctAnswer };
 }
 
 const PERFORM = { hint: performHint, skip: performSkip, reveal: performReveal };
@@ -76,6 +80,7 @@ for (const kind of Object.keys(KINDS)) {
         if (session.failed) throw new HelperError(400, 'session_failed');
         if (!session.question_ids.includes(questionId)) throw new HelperError(400, 'question_not_in_session');
         if (session.answers[questionId]) throw new HelperError(400, 'already_answered');
+        if (kind === 'hint' && session.reverse) throw new HelperError(400, 'hint_unavailable'); // only 2 answers
         const { rows: [question] } = await client.query('SELECT * FROM questions WHERE id = $1', [questionId]);
         const alreadyHelped = (kind === 'hint' && session.hinted[questionId]) || (kind === 'reveal' && session.revealed.includes(questionId));
         if (!alreadyHelped && session[rules.usedCol] >= limit) throw new HelperError(409, 'limit_reached');
