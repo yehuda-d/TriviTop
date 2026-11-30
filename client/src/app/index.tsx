@@ -81,7 +81,7 @@ export default function Home() {
     <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
       <View style={styles.topBar}>
         <Pressable accessibilityLabel={strings.store} onPress={() => router.push('/store')} hitSlop={8}>
-          <DiamondCounter value={me.diamonds} />
+          <DiamondCounter value={me.diamonds} coins={me.coins ?? 0} />
         </Pressable>
         <Text style={styles.logo}>{strings.appName}</Text>
         <Pressable accessibilityLabel={strings.profile} onPress={() => router.push('/profile')} hitSlop={12}>

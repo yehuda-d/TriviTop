@@ -14,7 +14,7 @@ function hashToken(token) {
 function publicUser(row) {
   return {
     id: row.id, nickname: row.nickname, avatar: row.avatar, diamonds: row.diamonds, xp: row.xp,
-    noAds: row.no_ads === true, freeHints: row.free_hints || 0,
+    noAds: row.no_ads === true, freeHints: row.free_hints || 0, coins: row.coins || 0,
   };
 }
 

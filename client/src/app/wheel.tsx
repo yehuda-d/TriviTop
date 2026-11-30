@@ -14,6 +14,7 @@ import { colors, fonts } from '@/theme';
 
 const prizeText = (p: WheelPrize) =>
   p.type === 'diamonds' ? strings.prize.diamonds(p.amount ?? 0)
+    : p.type === 'coins' ? strings.prize.coins(p.amount ?? 0)
     : p.type === 'hint' ? strings.prize.hint(p.amount ?? 1)
       : strings.prize.double_xp(p.minutes ?? 60);
 

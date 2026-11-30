@@ -6,13 +6,13 @@ import { colors } from '@/theme';
 
 // Rotation (degrees, clockwise) that brings the centre of segment `index` under the top pointer.
 // Segment i spans [i*seg, (i+1)*seg] clockwise from 12 o'clock.
+export const prizeLabel = (p: WheelPrize) =>
+  p.type === 'diamonds' ? `💎${p.amount}` : p.type === 'coins' ? `🪙${p.amount}` : p.type === 'hint' ? '💡' : '⚡x2';
+
 export function angleFor(index: number, count: number, turns = 5): number {
   const seg = 360 / count;
   return turns * 360 - (index + 0.5) * seg;
 }
-
-const prizeLabel = (p: WheelPrize) =>
-  p.type === 'diamonds' ? `💎${p.amount}` : p.type === 'hint' ? '💡' : '⚡x2';
 
 function slicePath(i: number, n: number, r: number) {
   const a0 = ((i * 360) / n - 90) * (Math.PI / 180);

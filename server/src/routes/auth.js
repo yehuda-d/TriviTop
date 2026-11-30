@@ -3,6 +3,7 @@ const { Router } = require('express');
 const pool = require('../db');
 const { createToken, hashToken, publicUser } = require('../auth');
 const { applyDiamonds } = require('../services/diamonds');
+const { applyCoins } = require('../services/coins');
 const { getConfig } = require('../config');
 
 const router = Router();
@@ -11,6 +12,7 @@ router.post('/guest', async (req, res) => {
   const token = createToken();
   const nickname = `שחקן${crypto.randomInt(1000, 10000)}`;
   const startDiamonds = await getConfig('start_diamonds');
+  const startCoins = await getConfig('start_coins');
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -20,6 +22,7 @@ router.post('/guest', async (req, res) => {
     );
     const user = rows[0];
     user.diamonds = await applyDiamonds(client, user.id, startDiamonds, 'signup');
+    user.coins = await applyCoins(client, user.id, startCoins, 'signup');
     await client.query('COMMIT');
     res.status(201).json({ token, user: publicUser(user) });
   } catch (err) {

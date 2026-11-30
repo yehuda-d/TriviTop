@@ -79,6 +79,7 @@ export default function Profile() {
       <Text style={styles.bigAvatar}>{avatar}</Text>
       <View style={styles.stats}>
         <Text style={styles.stat}>{`💎 ${me.diamonds} ${strings.diamonds}`}</Text>
+        <Text style={styles.stat}>{`🪙 ${me.coins ?? 0} ${strings.coins}`}</Text>
         <Text style={styles.stat}>{`⭐ ${me.xp} ${strings.xp}`}</Text>
       </View>
       <Text style={styles.label}>{strings.nickname}</Text>

@@ -1,6 +1,6 @@
 export type User = {
   id: number; nickname: string; avatar: string; diamonds: number; xp: number;
-  noAds?: boolean; freeHints?: number; linked?: boolean;
+  noAds?: boolean; freeHints?: number; linked?: boolean; coins?: number;
 };
 export type Topic = { id: number; slug: string; name: string; icon: string };
 export type TopicRef = { slug: string; name: string; icon: string };
