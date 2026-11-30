@@ -22,6 +22,7 @@ app.get('/health', async (req, res) => {
   }
 });
 
+app.use('/invite', require('./routes/invite'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/me', require('./routes/me'));
 app.use('/api/topics', require('./routes/topics'));
@@ -37,6 +38,7 @@ app.use('/api/ads', require('./routes/ads'));
 app.use('/api/images', require('./routes/images'));
 app.use('/api/questions', require('./routes/questions'));
 app.use('/api/leaderboard', require('./routes/leaderboard'));
+app.use('/api/coins', require('./routes/coins'));
 
 // Unexpected errors: log them (Render logs) and answer JSON instead of Express's HTML page.
 // eslint-disable-next-line no-unused-vars

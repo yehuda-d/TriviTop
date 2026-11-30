@@ -9,6 +9,8 @@ const { withTransaction } = require('../services/tx');
 
 const router = Router();
 
+const adLimits = async () => ({ daily: await getConfig('rewarded_daily_limit'), coins: await getConfig('coin_ads_per_day') });
+
 // Called by Google (AdMob server-side verification) — public, authenticated by signature.
 // Any validly signed callback is acknowledged with 200 (Google retries / AdMob "Verify URL" expects it);
 // a reward is granted only when the signed ad_unit is ours and the signed custom_data names a pending reward.
@@ -21,8 +23,8 @@ router.get('/ssv', async (req, res) => {
     return res.status(400).end();
   }
   if (ssv.isOurAdUnit(fields.adUnit) && fields.customData) {
-    const limit = await getConfig('rewarded_daily_limit');
-    await withTransaction(client => grantReward(client, fields.customData, fields.transactionId, limit));
+    const limits = await adLimits();
+    await withTransaction(client => grantReward(client, fields.customData, fields.transactionId, limits));
   }
   res.status(200).end();
 });
@@ -33,8 +35,8 @@ router.post('/intent', async (req, res) => {
   const { purpose, ref } = req.body || {};
   if (!PURPOSES.includes(purpose)) return res.status(400).json({ error: 'invalid_request' });
   try {
-    const limit = await getConfig('rewarded_daily_limit');
-    res.status(201).json(await withTransaction(client => createIntent(client, req.user, purpose, ref == null ? null : String(ref), limit)));
+    const limits = await adLimits();
+    res.status(201).json(await withTransaction(client => createIntent(client, req.user, purpose, ref == null ? null : String(ref), limits)));
   } catch (err) {
     if (err instanceof DailyLimitError) return res.status(429).json({ error: 'daily_limit' });
     throw err;
