@@ -31,9 +31,10 @@ test('planFill tops each topic/difficulty up to the target, capped per job', () 
     { slug: 'history', difficulty: 2, n: 0 },
     { slug: 'cars', difficulty: 1, n: 250 },
   ];
+  // thinnest first, so a run that stops early (quota) still grows the emptiest topics
   expect(planFill(counts, { target: 200, maxPerJob: 40 })).toEqual([
-    { topicSlug: 'history', difficulty: 1, count: 5 },
     { topicSlug: 'history', difficulty: 2, count: 40 },
+    { topicSlug: 'history', difficulty: 1, count: 5 },
   ]);
 });
 

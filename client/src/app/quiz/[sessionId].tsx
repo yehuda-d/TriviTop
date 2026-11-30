@@ -93,6 +93,13 @@ function Quiz({ start }: { start: StartQuizResponse }) {
     return styles.answerDim;
   };
 
+  const choose = async (a: string) => {
+    const r = await quiz.choose(a);
+    const won = r?.reward?.diamonds ?? 0;
+    if (won > 0) setMe(m => (m ? { ...m, diamonds: m.diamonds + won } : m));
+  };
+  const topicBest = Math.max(start.topicBest ?? 0, quiz.bestStreak);
+
   const report = async () => {
     setReported(question.id);
     api.reportQuestion(question.id, 'wrong_answer').catch(() => {});
@@ -105,15 +112,26 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.header}>
-        <Text style={styles.progressText}>{`${quiz.index + 1}/${quiz.total}`}</Text>
-        <Text style={styles.hearts}>{'❤️'.repeat(quiz.lives) + '🤍'.repeat(Math.max(0, (start.lives ?? 3) - quiz.lives))}</Text>
+        {quiz.endless ? (
+          <>
+            <Text style={styles.streak}>{`🔥 ${quiz.streak}`}</Text>
+            <Text style={styles.progressText}>{strings.bestLabel(topicBest)}</Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.progressText}>{`${quiz.index + 1}/${quiz.total}`}</Text>
+            <Text style={styles.hearts}>{'❤️'.repeat(quiz.lives) + '🤍'.repeat(Math.max(0, (start.lives ?? 3) - quiz.lives))}</Text>
+          </>
+        )}
         <View style={[styles.timer, quiz.secondsLeft <= 5 && styles.timerLow]}>
           <Text style={styles.timerText}>{quiz.secondsLeft}</Text>
         </View>
       </View>
-      <View style={styles.progressBar}>
-        <View style={[styles.progressFill, { width: `${((quiz.index + (feedback ? 1 : 0)) / quiz.total) * 100}%` }]} />
-      </View>
+      {!quiz.endless ? (
+        <View style={styles.progressBar}>
+          <View style={[styles.progressFill, { width: `${((quiz.index + (feedback ? 1 : 0)) / quiz.total) * 100}%` }]} />
+        </View>
+      ) : null}
 
       {question.imageUrl ? (
         <View style={styles.flagCard}>
@@ -129,7 +147,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
             key={a}
             accessibilityRole="button"
             disabled={state !== 'answering' || quiz.removed.includes(a)}
-            onPress={() => quiz.choose(a)}
+            onPress={() => choose(a)}
             style={({ pressed }) => [styles.answer, answerStyle(a), pressed && styles.pressed]}
           >
             <Text style={styles.answerText}>{a}</Text>
@@ -167,16 +185,25 @@ function Quiz({ start }: { start: StartQuizResponse }) {
       {feedback ? (
         <View style={styles.feedback}>
           <Text style={[styles.headline, { color: feedback.correct ? colors.success : colors.error }]}>{headline}</Text>
+          {feedback.reward ? (
+            <View style={styles.rewardCard}>
+              <Text style={styles.rewardText}>{strings.streakReward(quiz.streak, feedback.reward.diamonds, feedback.reward.xp)}</Text>
+              {feedback.reward.diamonds === 0 ? <Text style={styles.explanation}>{strings.streakCapReached}</Text> : null}
+            </View>
+          ) : null}
           {feedback.explanation ? <Text style={styles.explanation}>{feedback.explanation}</Text> : null}
           <GoldButton
-            title={quiz.index === quiz.total - 1 ? strings.finish : strings.next}
+            title={!quiz.endless && quiz.index === quiz.total - 1 ? strings.finish : strings.next}
             onPress={quiz.next}
-            disabled={state === 'finishing'}
+            disabled={state !== 'feedback'}
           />
           <Pressable onPress={report} disabled={reported === question.id} hitSlop={8}>
             <Text style={styles.report}>{reported === question.id ? strings.reported : strings.report}</Text>
           </Pressable>
         </View>
+      ) : null}
+      {quiz.endless && (state === 'answering' || state === 'feedback') ? (
+        <GoldButton variant="outline" title={strings.endGame} onPress={quiz.endGame} />
       ) : null}
     </ScrollView>
   );
@@ -186,6 +213,12 @@ const styles = StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 18, gap: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hearts: { fontSize: 16, letterSpacing: 2 },
+  streak: { fontFamily: fonts.black, fontSize: 22, color: colors.goldLight },
+  rewardCard: {
+    borderRadius: radius.md, borderWidth: 2, borderColor: colors.goldLight, backgroundColor: 'rgba(245,158,11,0.2)',
+    padding: 10, gap: 4,
+  },
+  rewardText: { fontFamily: fonts.black, fontSize: 18, color: colors.goldLight, textAlign: 'center' },
   progressText: { fontFamily: fonts.bold, fontSize: 16, color: colors.textMuted },
   timer: {
     width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: colors.goldBorder,

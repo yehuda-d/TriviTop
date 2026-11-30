@@ -5,20 +5,24 @@ on:
     inputs:
       target:
         description: Fill every topic/difficulty up to this many questions
-        default: "200"
+        default: "500"
       max:
-        description: Max new questions per topic/difficulty in this run
-        default: "30"
+        description: Questions per topic/difficulty in each round
+        default: "20"
       topic:
         description: Single topic slug instead of fill mode (optional)
         default: ""
   schedule:
-    - cron: "0 3 * * 0" # weekly, Sunday 03:00 UTC
+    - cron: "0 1 * * *" # daily 01:00 UTC; free Gemini quotas reset every day
+
+concurrency:
+  group: generate-questions
+  cancel-in-progress: false
 
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     defaults:
       run:
         working-directory: server
@@ -34,12 +38,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          TARGET: ${{ github.event.inputs.target || '200' }}
-          MAX: ${{ github.event.inputs.max || '30' }}
+          TARGET: ${{ github.event.inputs.target || '500' }}
+          MAX: ${{ github.event.inputs.max || '20' }}
           TOPIC: ${{ github.event.inputs.topic }}
         run: |
           if [ -n "$TOPIC" ]; then
             for d in 1 2 3; do node scripts/generate-llm.js --topic "$TOPIC" --difficulty $d --count "$MAX"; done
           else
-            node scripts/generate-llm.js --fill --target "$TARGET" --max "$MAX"
+            node scripts/generate-llm.js --fill --target "$TARGET" --max "$MAX" --minutes 330
           fi

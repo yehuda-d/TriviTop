@@ -2,7 +2,7 @@ import { strings } from '@/strings/he';
 import { fetchWithTimeout } from './http';
 import { clearToken, ensureGuest } from './session';
 import type {
-  AnswerResponse, FinishResponse, PathResponse, ReportReason, StartQuizBody, StartQuizResponse, Topic, User,
+  AnswerResponse, FinishResponse, FreeStatus, MoreQuestionsResponse, PathResponse, ReportReason, StartQuizBody, StartQuizResponse, Topic, User,
 } from './types';
 
 export class ApiError extends Error {
@@ -14,6 +14,7 @@ export class ApiError extends Error {
 
 const USER_MESSAGES: Record<string, string> = {
   not_enough_questions: strings.notEnoughQuestions,
+  free_limit: strings.freeLimitReached,
 };
 
 type Opts = { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown };
@@ -59,6 +60,8 @@ export const api = {
   startQuiz: (body: StartQuizBody) => request<StartQuizResponse>('/api/quiz/start', { method: 'POST', body }),
   answer: (sessionId: string, questionId: number, answer: string | null) =>
     request<AnswerResponse>(`/api/quiz/${sessionId}/answer`, { method: 'POST', body: { questionId, answer } }),
+  moreQuestions: (sessionId: string) => request<MoreQuestionsResponse>(`/api/quiz/${sessionId}/more`, { method: 'POST' }),
+  freeStatus: () => request<FreeStatus>('/api/quiz/free-status'),
   finishQuiz: (sessionId: string) => request<FinishResponse>(`/api/quiz/${sessionId}/finish`, { method: 'POST' }),
   reportQuestion: (id: number, reason: ReportReason) =>
     request<void>(`/api/questions/${id}/report`, { method: 'POST', body: { reason } }),

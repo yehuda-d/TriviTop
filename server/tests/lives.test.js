@@ -73,7 +73,7 @@ test('revive once with diamonds, then play continues; a second revive is refused
 });
 
 test('revive with a verified ad reward', async () => {
-  const { s } = await play({ mode: 'free', topicId: (await pool.query("SELECT id FROM topics WHERE slug='history'")).rows[0].id, difficulty: 1 }, [false, false, false]);
+  const { s } = await play({ mode: 'path', levelId: levels[0] }, [false, false, false]);
   const { rows: [ad] } = await pool.query("INSERT INTO ad_rewards (user_id, purpose, status) VALUES ($1, 'revive', 'granted') RETURNING id", [user.id]);
   const r = await request(app).post(`/api/quiz/${s.sessionId}/revive`).set(auth).send({ payWith: 'ad', rewardId: ad.id, requestId: reqId() });
   expect(r.status).toBe(200);

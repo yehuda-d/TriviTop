@@ -1,6 +1,7 @@
 const pool = require('../db');
 const { validateRawQuestion } = require('./validate');
 const { insertQuestions } = require('./insert');
+const { QuotaExhaustedError } = require('./retry');
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -12,12 +13,13 @@ async function verifyBatch(provider, topicName, questions, log, label) {
     const verdicts = await provider.verify({ topicName, questions });
     return questions.filter((_, i) => verdicts[i] === true);
   } catch (err) {
+    if (err instanceof QuotaExhaustedError) throw err;
     log(`[${label}] verification failed: ${err.message}`);
     return [];
   }
 }
 
-async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 10, delayMs = 4000, log = console.log }) {
+async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log }) {
   const { rows: [topic] } = await pool.query('SELECT id, name_he FROM topics WHERE slug = $1', [topicSlug]);
   if (!topic) throw new Error(`Unknown topic: ${topicSlug}`);
   const totals = { inserted: 0, skipped: 0, invalid: 0, rejected: 0 };
@@ -30,6 +32,7 @@ async function runGeneration({ provider, topicSlug, difficulty, count, batchSize
     try {
       raw = await provider.generate({ topicName: topic.name_he, difficulty, count: n, avoid: rows.map(r => r.text) });
     } catch (err) {
+      if (err instanceof QuotaExhaustedError) throw err;
       log(`[${topicSlug}/${difficulty}] batch failed: ${err.message}`);
       continue;
     }

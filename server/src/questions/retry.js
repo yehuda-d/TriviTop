@@ -1,6 +1,17 @@
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+// Every model on the free tier has its own daily request quota. Once it is used up, retrying is pointless until tomorrow.
+class QuotaExhaustedError extends Error {
+  constructor() { super('daily quota exhausted on every model'); this.name = 'QuotaExhaustedError'; }
+}
+
+function isQuotaExhausted(err) {
+  return /PerDay|per day|daily/i.test(String(err && err.message))
+    && (Number(err && (err.status || err.code)) === 429 || /RESOURCE_EXHAUSTED|quota/i.test(String(err && err.message)));
+}
+
 function isTransient(err) {
+  if (isQuotaExhausted(err)) return false;
   const status = err && (err.status || err.code);
   if ([429, 500, 502, 503, 504].includes(Number(status))) return true;
   return /timeout|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|ECONNRESET|ETIMEDOUT/i.test(String(err && err.message));
@@ -26,4 +37,4 @@ async function withRetry(fn, { retries = 3, baseDelayMs = 5000, timeoutMs = 9000
   }
 }
 
-module.exports = { withRetry, isTransient };
+module.exports = { withRetry, isTransient, isQuotaExhausted, QuotaExhaustedError };

@@ -4,7 +4,9 @@ const { requireUser, publicUser } = require('../auth');
 const { getConfig } = require('../config');
 const { pickQuestions, publicQuestion, NotEnoughQuestionsError } = require('../services/questions');
 const { applyDiamonds } = require('../services/diamonds');
-const { starsForMistakes, pathReward, freeReward } = require('../services/rewards');
+const { starsForMistakes, pathReward, streakReward } = require('../services/rewards');
+const { consumeReward, AdNotVerifiedError } = require('../services/adRewards');
+const { TODAY_IL, dateIL } = require('../services/israelDate');
 const { payForAction, PaymentError } = require('../services/payment');
 const { withTransaction } = require('../services/tx');
 const { loadPath } = require('./path');
@@ -15,6 +17,24 @@ const isPosInt = (v) => Number.isInteger(v) && v > 0;
 
 const router = Router();
 router.use(requireUser);
+
+const STREAK_KEYS = ['free_streak_every', 'free_streak_diamonds', 'free_streak_xp', 'free_daily_diamond_cap'];
+
+async function freeGamesToday(db, userId) {
+  const { rows: [r] } = await db.query(
+    `SELECT count(*)::int AS n FROM quiz_sessions WHERE user_id = $1 AND mode = 'free' AND ${dateIL('started_at')} = ${TODAY_IL}`,
+    [userId]);
+  return r.n;
+}
+
+router.get('/free-status', async (req, res) => {
+  const gamesLimit = await getConfig('free_games_per_day');
+  const { rows } = await pool.query('SELECT topic_id, best_streak FROM free_bests WHERE user_id = $1', [req.user.id]);
+  res.json({
+    gamesToday: await freeGamesToday(pool, req.user.id), gamesLimit,
+    bests: Object.fromEntries(rows.map(r => [r.topic_id, r.best_streak])),
+  });
+});
 
 // Locks and returns the caller's session, or null.
 async function lockSession(client, id, userId) {
@@ -32,7 +52,8 @@ async function resolveStart(req) {
     return {
       mode, pick: { topicId, difficultyMix: { [difficulty]: 100 } },
       fields: { level_id: null, topic_id: topicId, difficulty },
-      count: await getConfig('quiz_length'), seconds: await getConfig('question_seconds'),
+      count: await getConfig('free_batch'), seconds: await getConfig('question_seconds'),
+      gamesLimit: await getConfig('free_games_per_day'),
     };
   }
   if (mode === 'path' || mode === 'master') {
@@ -67,25 +88,44 @@ router.post('/start', async (req, res) => {
   const helperCosts = { hint: await getConfig('hint_cost'), skip: await getConfig('skip_cost'), reveal: await getConfig('reveal_cost') };
   const limits = { hint: await getConfig('hint_limit'), skip: await getConfig('skip_limit'), reveal: await getConfig('reveal_limit') };
   const reviveCost = await getConfig('revive_cost');
+  const endless = plan.mode === 'free';
+  const { payWith, rewardId } = req.body || {};
   try {
     const out = await withTransaction(async (client) => {
+      let prevBest = 0;
+      if (endless) {
+        // Serialise starts so two parallel requests cannot both use the last free game.
+        await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+        if (await freeGamesToday(client, req.user.id) >= plan.gamesLimit) {
+          if (payWith !== 'ad') return { status: 403, body: { error: 'free_limit' } };
+          await consumeReward(client, req.user.id, rewardId, 'free_game');
+        }
+        const { rows: [b] } = await client.query(
+          'SELECT best_streak FROM free_bests WHERE user_id = $1 AND topic_id = $2', [req.user.id, plan.fields.topic_id]);
+        prevBest = b ? b.best_streak : 0;
+      }
       const picked = await pickQuestions(client, { userId: req.user.id, count: plan.count, ...plan.pick });
       const { rows } = await client.query('SELECT * FROM questions WHERE id = ANY($1)', [picked]);
       const byId = new Map(rows.map(r => [r.id, r]));
       // Easier questions first, so difficulty rises within the quiz too.
       const ids = [...picked].sort((a, b) => byId.get(a).difficulty - byId.get(b).difficulty);
       const { rows: [session] } = await client.query(
-        `INSERT INTO quiz_sessions (user_id, mode, level_id, topic_id, difficulty, question_ids, lives)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [req.user.id, plan.mode, plan.fields.level_id, plan.fields.topic_id, plan.fields.difficulty, ids, lives]
+        `INSERT INTO quiz_sessions (user_id, mode, level_id, topic_id, difficulty, question_ids, lives, prev_best)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [req.user.id, plan.mode, plan.fields.level_id, plan.fields.topic_id, plan.fields.difficulty, ids, lives, prevBest]
       );
       return {
-        sessionId: session.id, mode: plan.mode, levelId: plan.fields.level_id, questionSeconds: plan.seconds,
-        lives, reviveCost, helperCosts, limits, questions: ids.map(id => publicQuestion(byId.get(id))),
+        status: 201,
+        body: {
+          sessionId: session.id, mode: plan.mode, levelId: plan.fields.level_id, questionSeconds: plan.seconds,
+          lives: endless ? null : lives, endless, topicBest: endless ? prevBest : null,
+          reviveCost, helperCosts, limits, questions: ids.map(id => publicQuestion(byId.get(id))),
+        },
       };
     });
-    res.status(201).json(out);
+    res.status(out.status).json(out.body);
   } catch (err) {
+    if (err instanceof AdNotVerifiedError) return res.status(402).json({ error: 'ad_not_verified' });
     if (err instanceof NotEnoughQuestionsError) {
       return res.status(409).json({ error: 'not_enough_questions', message: 'אין מספיק שאלות בנושא הזה כרגע' });
     }
@@ -96,7 +136,11 @@ router.post('/start', async (req, res) => {
 router.post('/:id/answer', async (req, res) => {
   const { questionId, answer } = req.body || {};
   if (answer !== null && typeof answer !== 'string') return res.status(400).json({ error: 'invalid_request' });
+  const cfg = {};
+  for (const k of STREAK_KEYS) cfg[k] = await getConfig(k);
   const out = await withTransaction(async (client) => {
+    // Same lock order as finish/revive (user, then session); streak rewards change the balance.
+    await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
     const session = await lockSession(client, req.params.id, req.user.id);
     if (!session) return { status: 404, body: { error: 'not_found' } };
     if (session.result) return { status: 400, body: { error: 'session_finished' } };
@@ -109,12 +153,15 @@ router.post('/:id/answer', async (req, res) => {
         status: 400,
         body: {
           error: 'already_answered', correct: previous.correct, correctAnswer: q.correct_answer, explanation: q.explanation,
-          lives: session.lives, failed: session.failed,
+          ...(session.mode === 'free'
+            ? { lives: null, failed: false, streak: session.streak, bestStreak: session.best_streak }
+            : { lives: session.lives, failed: session.failed }),
         },
       };
     }
     if (session.failed) return { status: 400, body: { error: 'session_failed' } };
     const correct = answer !== null && answer === q.correct_answer;
+    if (session.mode === 'free') return answerEndless(client, session, questionId, answer, correct, q, cfg);
     const lives = correct ? session.lives : Math.max(0, session.lives - 1);
     const failed = lives === 0;
     await client.query(
@@ -122,6 +169,69 @@ router.post('/:id/answer', async (req, res) => {
       [session.id, JSON.stringify({ [questionId]: { answer, correct } }), lives, failed]
     );
     return { status: 200, body: { correct, correctAnswer: q.correct_answer, explanation: q.explanation, lives, failed } };
+  });
+  res.status(out.status).json(out.body);
+});
+
+// Endless free play: no lives; a streak of correct answers pays every N in a row (diamonds capped per day).
+async function answerEndless(client, session, questionId, answer, correct, q, cfg) {
+  const streak = correct ? session.streak + 1 : 0;
+  const bestStreak = Math.max(session.best_streak, streak);
+  let reward = null;
+  if (streak > 0 && streak % cfg.free_streak_every === 0) {
+    const { rows: [t] } = await client.query(
+      `SELECT COALESCE(sum(delta), 0)::int AS n FROM diamond_transactions
+       WHERE user_id = $1 AND reason = 'free_streak' AND ${dateIL('created_at')} = ${TODAY_IL}`, [session.user_id]);
+    reward = streakReward(streak, t.n, cfg);
+    const { rows: [u] } = await client.query('SELECT double_xp_until > now() AS double_xp FROM users WHERE id = $1', [session.user_id]);
+    if (u.double_xp) reward.xp *= 2;
+    if (reward.diamonds > 0) await applyDiamonds(client, session.user_id, reward.diamonds, 'free_streak', session.id);
+    await client.query('UPDATE users SET xp = xp + $2 WHERE id = $1', [session.user_id, reward.xp]);
+  }
+  await client.query(
+    `UPDATE quiz_sessions SET answers = answers || $2::jsonb, streak = $3, best_streak = $4,
+       earned_diamonds = earned_diamonds + $5, earned_xp = earned_xp + $6 WHERE id = $1`,
+    [session.id, JSON.stringify({ [questionId]: { answer, correct } }), streak, bestStreak,
+      reward ? reward.diamonds : 0, reward ? reward.xp : 0]);
+  if (bestStreak > session.best_streak) {
+    await client.query(
+      `INSERT INTO free_bests (user_id, topic_id, best_streak) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, topic_id) DO UPDATE SET best_streak = GREATEST(free_bests.best_streak, EXCLUDED.best_streak), updated_at = now()`,
+      [session.user_id, session.topic_id, bestStreak]);
+  }
+  return {
+    status: 200,
+    body: { correct, correctAnswer: q.correct_answer, explanation: q.explanation, lives: null, failed: false, streak, bestStreak, reward },
+  };
+}
+
+// Endless free play: the next batch of questions, once the player is close to the end of the current one.
+router.post('/:id/more', async (req, res) => {
+  const batch = await getConfig('free_batch');
+  const whenLeft = await getConfig('free_more_when_left');
+  const out = await withTransaction(async (client) => {
+    const session = await lockSession(client, req.params.id, req.user.id);
+    if (!session) return { status: 404, body: { error: 'not_found' } };
+    if (session.mode !== 'free') return { status: 400, body: { error: 'invalid_request' } };
+    if (session.result) return { status: 400, body: { error: 'session_finished' } };
+    const left = session.question_ids.length - Object.keys(session.answers).length;
+    if (left > whenLeft) return { status: 400, body: { error: 'too_early' } };
+    let picked = [];
+    for (const count of [batch, 5, 1]) {
+      try {
+        picked = await pickQuestions(client, {
+          userId: req.user.id, topicId: session.topic_id, difficultyMix: { [session.difficulty]: 100 }, count, exclude: session.question_ids,
+        });
+        break;
+      } catch (err) {
+        if (!(err instanceof NotEnoughQuestionsError)) throw err;
+      }
+    }
+    if (!picked.length) return { status: 200, body: { questions: [], exhausted: true } };
+    await client.query('UPDATE quiz_sessions SET question_ids = question_ids || $2::int[] WHERE id = $1', [session.id, picked]);
+    const { rows } = await client.query('SELECT * FROM questions WHERE id = ANY($1)', [picked]);
+    const byId = new Map(rows.map(r => [r.id, r]));
+    return { status: 200, body: { questions: picked.map(id => publicQuestion(byId.get(id))), exhausted: false } };
   });
   res.status(out.status).json(out.body);
 });
@@ -156,7 +266,7 @@ router.post('/:id/revive', async (req, res) => {
 
 router.post('/:id/finish', async (req, res) => {
   const cfg = {};
-  for (const k of ['path_diamonds_by_stars', 'path_xp_per_correct', 'free_xp_per_correct', 'free_diamonds_per_correct',
+  for (const k of ['path_diamonds_by_stars', 'path_xp_per_correct',
     'master_xp_per_correct', 'master_first_pass_diamonds',
     'interstitial_min_levels', 'interstitial_every', 'interstitial_min_seconds']) {
     cfg[k] = await getConfig(k);
@@ -168,7 +278,8 @@ router.post('/:id/finish', async (req, res) => {
     if (!session) return { status: 404, body: { error: 'not_found' } };
     if (session.result) return { status: 200, body: session.result };
 
-    const total = session.question_ids.length;
+    const endless = session.mode === 'free';
+    const total = endless ? Object.keys(session.answers).length : session.question_ids.length;
     const correct = Object.values(session.answers).filter(a => a.correct).length;
     const failed = session.failed;
     let stars = 0;
@@ -207,15 +318,15 @@ router.post('/:id/finish', async (req, res) => {
         }
       }
     } else {
-      if (!failed) stars = starsForMistakes(total - correct);
-      reward = freeReward({ correct }, cfg);
+      // Streak rewards were paid as they happened; only report them.
+      reward = { diamonds: session.earned_diamonds, xp: session.earned_xp };
     }
-    if (reward.diamonds > 0) await applyDiamonds(client, req.user.id, reward.diamonds, 'quiz', session.id);
+    if (!endless && reward.diamonds > 0) await applyDiamonds(client, req.user.id, reward.diamonds, 'quiz', session.id);
     const { rows: [before] } = await client.query(
       `SELECT u.no_ads, u.quizzes_since_ad, u.last_interstitial_at, u.double_xp_until > now() AS double_xp,
          (SELECT count(*)::int FROM user_level_progress p WHERE p.user_id = u.id AND p.stars > 0) AS completed_levels
        FROM users u WHERE u.id = $1`, [req.user.id]);
-    const xpEarned = before.double_xp ? reward.xp * 2 : reward.xp;
+    const xpEarned = endless ? reward.xp : (before.double_xp ? reward.xp * 2 : reward.xp);
     const interstitial = shouldShowInterstitial({
       noAds: before.no_ads, completedLevels: before.completed_levels,
       quizzesSinceAd: before.quizzes_since_ad, lastInterstitialAt: before.last_interstitial_at,
@@ -224,7 +335,7 @@ router.post('/:id/finish', async (req, res) => {
       `UPDATE users SET xp = xp + $2,
          quizzes_since_ad = CASE WHEN $3 THEN 0 ELSE quizzes_since_ad + 1 END,
          last_interstitial_at = CASE WHEN $3 THEN now() ELSE last_interstitial_at END
-       WHERE id = $1 RETURNING *`, [req.user.id, xpEarned, interstitial]);
+       WHERE id = $1 RETURNING *`, [req.user.id, endless ? 0 : xpEarned, interstitial]);
     const result = {
       mode: session.mode, levelId: session.level_id,
       correct, total, stars, prevStars, failed, masterPassed,
@@ -232,6 +343,13 @@ router.post('/:id/finish', async (req, res) => {
       interstitial,
       user: publicUser(user),
     };
+    if (endless) {
+      const { rows: [b] } = await client.query(
+        'SELECT best_streak FROM free_bests WHERE user_id = $1 AND topic_id = $2', [req.user.id, session.topic_id]);
+      Object.assign(result, {
+        bestStreak: session.best_streak, topicBest: b ? b.best_streak : 0, newRecord: session.best_streak > session.prev_best,
+      });
+    }
     await client.query('UPDATE quiz_sessions SET result = $2, finished_at = now() WHERE id = $1', [session.id, JSON.stringify(result)]);
     return { status: 200, body: result };
   });
