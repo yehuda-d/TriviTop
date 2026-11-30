@@ -1,5 +1,5 @@
 const { GoogleGenAI, Type } = require('@google/genai');
-const { withRetry, isTransient } = require('../retry');
+const { withRetry, isTransient, isQuotaExhausted, QuotaExhaustedError } = require('../retry');
 
 const DIFFICULTY_HE = {
   1: 'קל — ידע כללי שכל ישראלי ממוצע יודע',
@@ -43,7 +43,13 @@ function buildPrompt({ topicName, difficulty, count, avoid }) {
   ].filter(Boolean).join('\n');
 }
 
-const DEFAULT_MODELS = ['gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+// Newest flash models first, lite models last. Each has its own free daily quota, so more models = more questions a day.
+const DEFAULT_MODELS = [
+  'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash',
+  'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite',
+];
+// Free-tier models are often overloaded: one quick retry, then move on to the next model.
+const DEFAULT_RETRY = { retries: 1, baseDelayMs: 3000, timeoutMs: 120000 };
 
 function modelsFromEnv() {
   const raw = process.env.GEMINI_MODEL;
@@ -79,25 +85,40 @@ function buildVerifyPrompt({ topicName, questions }) {
   ].join('\n');
 }
 
-function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = modelsFromEnv(), client, retry } = {}) {
+function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = modelsFromEnv(), client, retry = DEFAULT_RETRY } = {}) {
   if (!apiKey) throw new Error('GEMINI_API_KEY is not set');
   const ai = client || new GoogleGenAI({ apiKey });
 
+  // Models out of daily quota (or unavailable) are skipped for the rest of the run.
+  const dead = new Set();
+  // Start from the model that answered last time, instead of re-trying busy ones on every batch.
+  let preferred = 0;
+
   async function callJson(contents, responseSchema, temperature) {
     let lastErr;
-    for (const model of models) {
+    for (let i = 0; i < models.length; i++) {
+      const index = (preferred + i) % models.length;
+      const model = models[index];
+      if (dead.has(model)) continue;
       try {
         const response = await withRetry(() => ai.models.generateContent({
           model,
           contents,
           config: { responseMimeType: 'application/json', responseSchema, temperature },
         }), retry);
-        return JSON.parse(response.text);
+        const parsed = JSON.parse(response.text);
+        preferred = index;
+        return parsed;
       } catch (err) {
         lastErr = err;
-        if (!isTransient(err) && !/NOT_FOUND|no longer available/i.test(String(err.message))) throw err;
+        if (isQuotaExhausted(err) || /NOT_FOUND|no longer available/i.test(String(err.message))) {
+          dead.add(model);
+          continue;
+        }
+        if (!isTransient(err)) throw err;
       }
     }
+    if (models.every(m => dead.has(m))) throw new QuotaExhaustedError();
     throw lastErr;
   }
   return {

@@ -34,3 +34,9 @@ test('deactivateNearDuplicates keeps the oldest of each paraphrase group', async
   const { rows } = await pool.query('SELECT id, is_active FROM questions WHERE id = ANY($1) ORDER BY id', [[keep, dup, other]]);
   expect(rows).toEqual([{ id: keep, is_active: true }, { id: dup, is_active: false }, { id: other, is_active: true }]);
 });
+
+test('questions with characters from other scripts are rejected', () => {
+  const base = { text: 'מי המציא את הרשת העולמית?', wrong_answers: [{ text: 'ביל גייטס' }, { text: 'סטיב ג׳ובס' }, { text: 'וינט סרף' }], difficulty: 1 };
+  expect(validateRawQuestion({ ...base, correct_answer: 'טי姆 ברנרס-לי' })).toEqual({ ok: false, reason: 'foreign_script' });
+  expect(validateRawQuestion({ ...base, correct_answer: 'טים ברנרס-לי (Tim Berners-Lee)' }).ok).toBe(true);
+});

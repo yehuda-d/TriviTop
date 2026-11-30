@@ -11,10 +11,11 @@ async function getCounts(pool) {
   return rows;
 }
 
-// Jobs that top each (topic, difficulty) up to `target`, at most `maxPerJob` per run.
+// Jobs that top each (topic, difficulty) up to `target`, at most `maxPerJob` each, thinnest first.
 function planFill(counts, { target, maxPerJob }) {
   return counts
     .filter(c => c.n < target)
+    .sort((a, b) => a.n - b.n)
     .map(c => ({ topicSlug: c.slug, difficulty: c.difficulty, count: Math.min(maxPerJob, target - c.n) }));
 }
 
