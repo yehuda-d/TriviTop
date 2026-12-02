@@ -45,16 +45,23 @@ async function lockSession(client, id, userId) {
   return rows[0] || null;
 }
 
+// Reverse mode is always easy, short questions first, with less time per question.
+async function reversePick(topicId) {
+  return { topicId, difficultyMix: { 1: 100 }, maxTextLength: await getConfig('reverse_max_text_length'), strictDifficulty: true };
+}
+
 async function resolveStart(req) {
-  const { mode, topicId, difficulty, levelId, reverse } = req.body || {};
+  const { mode, topicId, levelId } = req.body || {};
+  const reverse = req.body && req.body.reverse === true;
   if (mode === 'free') {
+    const difficulty = reverse ? 1 : req.body.difficulty;
     if (!isPosInt(topicId) || ![1, 2, 3].includes(difficulty)) return { error: [400, 'invalid_request'] };
     const { rows } = await pool.query('SELECT id FROM topics WHERE id = $1 AND is_active', [topicId]);
     if (!rows.length) return { error: [400, 'invalid_request'] };
     return {
-      mode, pick: { topicId, difficultyMix: { [difficulty]: 100 } },
-      fields: { level_id: null, topic_id: topicId, difficulty }, reverse: reverse === true,
-      count: await getConfig('free_batch'), seconds: await getConfig('question_seconds'),
+      mode, pick: reverse ? await reversePick(topicId) : { topicId, difficultyMix: { [difficulty]: 100 } },
+      fields: { level_id: null, topic_id: topicId, difficulty }, reverse,
+      count: await getConfig('free_batch'), seconds: await getConfig(reverse ? 'reverse_question_seconds' : 'question_seconds'),
       gamesLimit: await getConfig('free_games_per_day'),
     };
   }
@@ -68,8 +75,9 @@ async function resolveStart(req) {
     if (mode === 'path') {
       if (!level.unlocked) return { error: [403, 'level_locked'] };
       return {
-        mode, pick: { topicId: row.topic_id, difficultyMix: row.difficulty_mix }, fields, reverse: row.is_reverse,
-        count: await getConfig('quiz_length'), seconds: await getConfig('question_seconds'),
+        mode, fields, reverse: row.is_reverse,
+        pick: row.is_reverse ? await reversePick(row.topic_id) : { topicId: row.topic_id, difficultyMix: row.difficulty_mix },
+        count: await getConfig('quiz_length'), seconds: await getConfig(row.is_reverse ? 'reverse_question_seconds' : 'question_seconds'),
       };
     }
     // Master level: unlocked once the level itself is passed.
@@ -216,6 +224,7 @@ async function answerEndless(client, session, questionId, answer, correct, q, cf
 router.post('/:id/more', async (req, res) => {
   const batch = await getConfig('free_batch');
   const whenLeft = await getConfig('free_more_when_left');
+  const reverseMax = await getConfig('reverse_max_text_length');
   const out = await withTransaction(async (client) => {
     const session = await lockSession(client, req.params.id, req.user.id);
     if (!session) return { status: 404, body: { error: 'not_found' } };
@@ -228,6 +237,7 @@ router.post('/:id/more', async (req, res) => {
       try {
         picked = await pickQuestions(client, {
           userId: req.user.id, topicId: session.topic_id, difficultyMix: { [session.difficulty]: 100 }, count, exclude: session.question_ids,
+          ...(session.reverse ? { maxTextLength: reverseMax, strictDifficulty: true } : {}),
         });
         break;
       } catch (err) {

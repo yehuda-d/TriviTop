@@ -1,4 +1,5 @@
 const { normalizeText } = require('./normalize');
+const { answerInQuestion } = require('./leak');
 
 const fail = (reason) => ({ ok: false, reason });
 // LLMs sometimes leak characters from other scripts into Hebrew text (e.g. "טי姆"): Cyrillic, Arabic, CJK, Hangul.
@@ -19,6 +20,7 @@ function validateRawQuestion(q) {
   if (!wrong.every(w => [1, 2, 3].includes(w.closeness))) return fail('bad_closeness');
   if (new Set(answers.map(normalizeText)).size !== 4) return fail('duplicate_answers');
   if ([q.text, q.explanation, ...answers].some(s => typeof s === 'string' && FOREIGN_SCRIPT.test(s))) return fail('foreign_script');
+  if (answerInQuestion(q.text, q.correct_answer)) return fail('answer_in_question');
   return {
     ok: true,
     value: {

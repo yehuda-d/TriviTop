@@ -14,6 +14,8 @@ const DEFAULTS = {
   free_daily_diamond_cap: 50,
   quiz_length: 15,
   question_seconds: 20,
+  reverse_question_seconds: 7,
+  reverse_max_text_length: 45,
   lives: 3,
   revive_cost: 30,
   master_quiz_length: 15,

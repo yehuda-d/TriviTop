@@ -17,7 +17,8 @@ function buildPathLevels(topics) {
     levels.push({
       world,
       idx,
-      topic_id: n % 4 === 0 ? null : topics[(n - 1) % topics.length].id,
+      // Every level has its own topic (a mixed quiz is saved for the future daily challenge).
+      topic_id: topics[(n - 1) % topics.length].id,
       difficulty_mix: isBoss ? (WORLD_MIX[world] || FINAL_BOSS_MIX) : WORLD_MIX[world - 1],
       is_reverse: idx % 5 === 0 && !isBoss,
       is_boss: isBoss,

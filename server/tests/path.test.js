@@ -9,14 +9,14 @@ afterAll(closeDb);
 
 const topics = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, slug: `t${i + 1}` }));
 
-test('buildPathLevels builds 100 levels with 5 bosses and mix every 4th', () => {
+test('buildPathLevels builds 100 levels with 5 bosses, a topic on every level', () => {
   const levels = buildPathLevels(topics);
   expect(levels).toHaveLength(100);
   expect(levels.filter(l => l.is_boss)).toHaveLength(5);
-  expect(levels[3].topic_id).toBeNull();
+  expect(levels[3].topic_id).toBe(4);
   expect(levels[0]).toMatchObject({ world: 1, idx: 1, topic_id: 1, difficulty_mix: { 1: 80, 2: 20, 3: 0 }, is_reverse: false });
   expect(levels[4].is_reverse).toBe(true);
-  expect(levels[99]).toMatchObject({ world: 5, idx: 20, is_boss: true, topic_id: null });
+  expect(levels[99]).toMatchObject({ world: 5, idx: 20, is_boss: true, topic_id: 20 });
 });
 
 test('isUnlocked: first level always, others need a star on the previous one', () => {
@@ -33,7 +33,7 @@ test('new user: only level 1 unlocked and current', async () => {
   expect(res.body.levels.filter(l => l.unlocked).map(l => l.idx)).toEqual([1]);
   expect(res.body.currentLevelId).toBe(res.body.levels[0].id);
   expect(res.body.levels[0].topic).toEqual({ slug: 'history', name: 'היסטוריה', icon: '🏛️' });
-  expect(res.body.levels[3].topic).toBeNull();
+  expect(res.body.levels[3].topic.slug).toBe('sports'); // no mixed levels any more
 });
 
 test('a star on level 1 unlocks level 2 and makes it current', async () => {

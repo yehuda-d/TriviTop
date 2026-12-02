@@ -188,8 +188,10 @@ class DuelManager {
   }
 
   newRoom({ topic, reverse, settings }) {
+    // Reverse duels: easy, short questions and less time (reverse_question_seconds).
+    const roomSettings = reverse && settings.reverseQuestionMs ? { ...settings, questionMs: settings.reverseQuestionMs } : settings;
     const room = {
-      id: crypto.randomUUID(), status: 'starting', topic, reverse, settings,
+      id: crypto.randomUUID(), status: 'starting', topic, reverse, settings: roomSettings,
       players: [], questions: [], index: -1, answers: [], scores: [0, 0], timers: new Set(),
     };
     this.rooms.set(room.id, room);
@@ -237,7 +239,10 @@ class DuelManager {
           }
         }
         const picked = await pickQuestions(client, {
-          userId: humans[0].userId, topicId: room.topic.id, difficultyMix: settings.mix, count: settings.questions,
+          userId: humans[0].userId, topicId: room.topic.id, count: settings.questions,
+          ...(room.reverse
+            ? { difficultyMix: { 1: 100 }, maxTextLength: settings.reverseMaxText || null, strictDifficulty: true }
+            : { difficultyMix: settings.mix }),
         });
         if (humans[1]) {
           await client.query(

@@ -27,11 +27,12 @@ async function performHint(client, session, question) {
   return { removed };
 }
 
-async function performSkip(client, session, question, userId) {
+async function performSkip(client, session, question, userId, ctx) {
   let ids;
   try {
     ids = await pickQuestions(client, {
       userId, topicId: question.topic_id, difficultyMix: { [question.difficulty]: 100 }, count: 1, exclude: session.question_ids,
+      ...(session.reverse ? { maxTextLength: ctx.reverseMax, strictDifficulty: true } : {}),
     });
   } catch (err) {
     if (err instanceof NotEnoughQuestionsError) throw new HelperError(409, 'no_replacement');
@@ -69,6 +70,7 @@ for (const kind of Object.keys(KINDS)) {
     }
     const cost = await getConfig(rules.costKey);
     const limit = await getConfig(rules.limitKey);
+    const ctx = { reverseMax: await getConfig('reverse_max_text_length') };
     try {
       const body = await withTransaction(async (client) => {
         await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
@@ -85,7 +87,7 @@ for (const kind of Object.keys(KINDS)) {
         const alreadyHelped = (kind === 'hint' && session.hinted[questionId]) || (kind === 'reveal' && session.revealed.includes(questionId));
         if (!alreadyHelped && session[rules.usedCol] >= limit) throw new HelperError(409, 'limit_reached');
 
-        const { alreadyPaid, ...result } = await PERFORM[kind](client, session, question, req.user.id);
+        const { alreadyPaid, ...result } = await PERFORM[kind](client, session, question, req.user.id, ctx);
         if (alreadyPaid) {
           const { rows: [u] } = await client.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
           return { ...result, user: publicUser(u) };

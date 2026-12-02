@@ -22,9 +22,10 @@ const ANSWER_KEY = "lower(btrim(q.correct_answer))";
 
 // Unseen questions first (random), then the user's oldest-seen ones.
 // With distinctAnswers, at most one question per answer and none whose answer is in excludeAnswers.
-async function takeFrom(client, { userId, topicId, difficulty, limit, exclude, excludeAnswers, distinctAnswers }) {
+async function takeFrom(client, { userId, topicId, difficulty, limit, exclude, excludeAnswers, distinctAnswers, maxTextLength }) {
   if (limit <= 0) return [];
   const where = `q.is_active AND q.difficulty = $3 AND ($2::int IS NULL OR q.topic_id = $2) AND q.id <> ALL($4::int[])`
+    + (maxTextLength ? ` AND char_length(q.text) <= ${Number(maxTextLength)}` : '')
     + (distinctAnswers ? ` AND ${ANSWER_KEY} <> ALL($6::text[])` : '');
   const params = (lim, extraAnswers = []) => {
     const p = [userId, topicId, difficulty, exclude, lim];
@@ -50,7 +51,22 @@ async function takeFrom(client, { userId, topicId, difficulty, limit, exclude, e
 }
 
 // exclude: ids that must not be picked (e.g. the rest of a quiz when skipping); their answers are avoided too.
-async function pickQuestions(client, { userId, topicId = null, difficultyMix, count, exclude = [] }) {
+// Reverse mode passes maxTextLength + strictDifficulty: short questions of exactly the asked difficulty first,
+// then any length, and only as a last resort neighbouring difficulties (so a game never fails for a small pool).
+async function pickQuestions(client, { maxTextLength = null, strictDifficulty = false, ...opts }) {
+  const tiers = maxTextLength || strictDifficulty
+    ? [{ maxTextLength, strict: strictDifficulty }, { maxTextLength: null, strict: strictDifficulty }, { maxTextLength: null, strict: false }]
+    : [{ maxTextLength: null, strict: false }];
+  for (const [i, tier] of tiers.entries()) {
+    try {
+      return await pickFrom(client, { ...opts, ...tier });
+    } catch (err) {
+      if (!(err instanceof NotEnoughQuestionsError) || i === tiers.length - 1) throw err;
+    }
+  }
+}
+
+async function pickFrom(client, { userId, topicId = null, difficultyMix, count, exclude = [], maxTextLength, strict }) {
   const split = splitCount(count, difficultyMix);
   const chosen = [];
   const answers = exclude.length
@@ -58,7 +74,7 @@ async function pickQuestions(client, { userId, topicId = null, difficultyMix, co
     : [];
   const take = async (difficulty, limit, distinctAnswers) => {
     const got = await takeFrom(client, {
-      userId, topicId, difficulty, limit, exclude: [...exclude, ...chosen], excludeAnswers: answers, distinctAnswers,
+      userId, topicId, difficulty, limit, exclude: [...exclude, ...chosen], excludeAnswers: answers, distinctAnswers, maxTextLength,
     });
     chosen.push(...got.map(r => r.id));
     answers.push(...got.map(r => r.answer));
@@ -70,7 +86,7 @@ async function pickQuestions(client, { userId, topicId = null, difficultyMix, co
     const shortfall = {};
     for (const d of [1, 2, 3]) shortfall[d] = target[d] - await take(d, target[d], distinct);
     for (const d of [1, 2, 3]) {
-      for (const n of NEIGHBOURS[d]) {
+      for (const n of strict ? [] : NEIGHBOURS[d]) {
         if (shortfall[d] <= 0) break;
         shortfall[d] -= await take(n, shortfall[d], distinct);
       }

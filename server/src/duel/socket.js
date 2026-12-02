@@ -12,6 +12,7 @@ async function loadDuelSettings() {
     questions: await c('duel_questions'), questionMs: (await c('duel_question_seconds')) * 1000,
     botWaitMs: (await c('duel_bot_wait_seconds')) * 1000, mix: await c('duel_difficulty_mix'),
     inviteMs: (await c('duel_invite_minutes')) * 60000, disconnectMs: (await c('duel_disconnect_seconds')) * 1000,
+    reverseQuestionMs: (await c('reverse_question_seconds')) * 1000, reverseMaxText: await c('reverse_max_text_length'),
     introMs: 3000, revealMs: 2500,
   };
 }
