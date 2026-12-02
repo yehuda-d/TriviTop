@@ -23,6 +23,8 @@ export default function DuelRoom() {
 function Room({ action, topicName }: { action: DuelAction; topicName: string }) {
   const insets = useSafeAreaInsets();
   const d = useDuel(action);
+  // Opened from an invite link on a cold start, the room is the only screen, so back() does nothing.
+  const leave = () => (action.action === 'join' || !router.canGoBack() ? router.replace('/') : router.back());
   const pad = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 };
 
   if (d.phase === 'connecting' || d.phase === 'searching') {
@@ -30,7 +32,7 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
       <View style={[styles.center, pad]}>
         <ActivityIndicator color={colors.goldBorder} size="large" />
         <Text style={styles.big}>{d.phase === 'searching' ? strings.searching(topicName) : strings.loading}</Text>
-        <GoldButton variant="outline" title={strings.cancel} onPress={() => router.back()} />
+        <GoldButton variant="outline" title={strings.cancel} onPress={leave} />
       </View>
     );
   }
@@ -45,7 +47,7 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
         <Text style={styles.code}>{strings.inviteCode(d.invite.code)}</Text>
         <GoldButton title={strings.shareInvite} onPress={() => Share.share({ message: strings.inviteMessage(url, d.invite!.topic.name) })} />
         <Text style={styles.note}>{strings.inviteNote}</Text>
-        <GoldButton variant="outline" title={strings.cancel} onPress={() => router.back()} />
+        <GoldButton variant="outline" title={strings.cancel} onPress={leave} />
       </View>
     );
   }
@@ -54,7 +56,7 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
     return (
       <View style={[styles.center, pad]}>
         <Text style={styles.big}>{errorText(d.reason)}</Text>
-        <GoldButton title={strings.back} onPress={() => router.back()} />
+        <GoldButton title={strings.back} onPress={leave} />
       </View>
     );
   }
@@ -74,7 +76,7 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
               params: { action: 'find', topicId: String(action.topicId), reverse: action.reverse ? '1' : '0', topicName, t: String(Date.now()) },
             })} />
           ) : null}
-          <GoldButton variant="outline" title={strings.back} onPress={() => router.back()} />
+          <GoldButton variant="outline" title={action.action === 'join' ? strings.toHome : strings.back} onPress={leave} />
         </View>
       </View>
     );
