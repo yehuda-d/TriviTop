@@ -44,8 +44,8 @@ export default function FreePlay() {
     setBusy(true);
     setNotice(null);
     try {
-      if (needAd) await startFreeWithAd({ mode: 'free', topicId, difficulty, reverse });
-      else await startQuizAndGo({ mode: 'free', topicId, difficulty, reverse });
+      if (needAd) await startFreeWithAd({ mode: 'free', topicId, difficulty: reverse ? 1 : difficulty, reverse });
+      else await startQuizAndGo({ mode: 'free', topicId, difficulty: reverse ? 1 : difficulty, reverse });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'free_limit') refreshStatus();
       else if (!(e instanceof AdCancelledError)) setNotice(e instanceof ApiError ? e.userMessage : strings.adFailed);
@@ -81,14 +81,18 @@ export default function FreePlay() {
           ))}
         </View>
       )}
-      <Text style={styles.section}>{strings.chooseDifficulty}</Text>
-      <View style={styles.segment}>
-        {DIFFICULTIES.map(d => (
-          <Pressable key={d} onPress={() => setDifficulty(d)} style={[styles.segItem, d === difficulty && styles.selected]}>
-            <Text style={styles.segText}>{strings.difficulty[d]}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {reverse ? <Text style={styles.games}>{strings.reverseEasyNote}</Text> : (
+        <>
+          <Text style={styles.section}>{strings.chooseDifficulty}</Text>
+          <View style={styles.segment}>
+            {DIFFICULTIES.map(d => (
+              <Pressable key={d} onPress={() => setDifficulty(d)} style={[styles.segItem, d === difficulty && styles.selected]}>
+                <Text style={styles.segText}>{strings.difficulty[d]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
       {gamesLeft !== null && status ? (
         <Text style={styles.games}>{needAd ? strings.freeGamesDone : strings.freeGamesLeft(gamesLeft, status.gamesLimit)}</Text>
       ) : null}

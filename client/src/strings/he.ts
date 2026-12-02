@@ -1,6 +1,8 @@
 export const strings = {
   appName: 'טריוויטופ',
   continue: 'המשך',
+  toHome: '🏠 למסך הבית',
+  reverseEasyNote: 'במצב הפוך: שאלות קלות וקצרות, 7 שניות לשאלה ⏱️',
   level: 'שלב',
   world: 'עולם',
   freePlay: 'משחק חופשי',

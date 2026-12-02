@@ -58,6 +58,7 @@ export default function DuelMenu() {
         <Text style={styles.reverseText}>{strings.duelReverseToggle}</Text>
         <Switch value={reverse} onValueChange={setReverse} trackColor={{ true: colors.goldDark, false: 'rgba(255,255,255,0.2)' }} thumbColor={colors.goldLight} />
       </Pressable>
+      {reverse ? <Text style={styles.entry}>{strings.reverseEasyNote}</Text> : null}
       <GoldButton title={strings.findOpponent} onPress={() => go('find')} disabled={!topicId} />
       <GoldButton variant="outline" title={strings.challengeFriend} onPress={() => go('invite')} disabled={!topicId} />
       <CoinsPanel />
