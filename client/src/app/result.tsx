@@ -87,7 +87,7 @@ export default function ResultScreen() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.buttons}>
         <GoldButton
-          title={strings.continue}
+          title={strings.toHome}
           onPress={async () => { if (result.interstitial) await showInterstitial(); router.replace('/'); }}
         />
         {canTryMaster ? <GoldButton title={strings.masterTry} onPress={startMaster} disabled={busy} /> : null}
