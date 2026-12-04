@@ -39,7 +39,9 @@ export default function Profile() {
       if (r.kind === 'switched') { router.replace('/'); return; }
       setMe({ ...r.user, linked: true });
     } catch (e) {
-      setStatus({ ok: false, text: e instanceof ApiError ? e.userMessage : strings.errorGeneric });
+      // Show the reason so a failed sign-in can be diagnosed (e.g. code 10 = app signature not registered).
+      const code = e instanceof ApiError ? (e.code ?? String(e.status)) : String((e as { code?: unknown })?.code ?? 'unknown');
+      setStatus({ ok: false, text: strings.googleSignInFailed(code) });
     }
   };
   const onConflictChoice = (keep: 'current' | 'other' | 'cancel') => {
@@ -131,7 +133,10 @@ export default function Profile() {
       {me.linked ? (
         <Text style={styles.linked}>{strings.googleLinked}</Text>
       ) : (
-        <GoldButton variant="outline" title={`G  ${strings.googleSignIn}`} onPress={signInGoogle} />
+        <>
+          <Text style={styles.note}>{strings.googleSignInNote}</Text>
+          <GoldButton variant="outline" title={strings.googleSignIn} onPress={signInGoogle} />
+        </>
       )}
       <View style={styles.footer}>
         <Pressable onPress={() => Linking.openURL(`${API_URL}/privacy`)}>
@@ -169,5 +174,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, paddingHorizontal: 4 },
   footerLink: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted, textDecorationLine: 'underline' },
   danger: { color: colors.error },
+  note: { fontFamily: fonts.bold, fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 8 },
   linked: { fontFamily: fonts.bold, fontSize: 15, color: colors.success, textAlign: 'center' },
 });
