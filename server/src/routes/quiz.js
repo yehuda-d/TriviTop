@@ -5,6 +5,7 @@ const { getConfig } = require('../config');
 const { pickQuestions, presentQuestions, NotEnoughQuestionsError } = require('../services/questions');
 const { addPoints } = require('../services/points');
 const { applyDiamonds } = require('../services/diamonds');
+const { applyCoins } = require('../services/coins');
 const { starsForMistakes, pathReward, streakReward } = require('../services/rewards');
 const { consumeReward, AdNotVerifiedError } = require('../services/adRewards');
 const { TODAY_IL, dateIL } = require('../services/israelDate');
@@ -38,6 +39,30 @@ router.get('/free-status', async (req, res) => {
   });
 });
 
+async function dailyToday(db, userId) {
+  const { rows } = await db.query(
+    `SELECT id, result FROM quiz_sessions WHERE user_id = $1 AND mode = 'daily' AND ${dateIL('started_at')} = ${TODAY_IL}
+     ORDER BY started_at DESC LIMIT 1`, [userId]);
+  return rows[0] || null;
+}
+
+// The streak still counts if the last passed challenge was today or yesterday; otherwise it is broken.
+async function currentChallengeStreak(db, userId) {
+  const { rows: [r] } = await db.query(
+    `SELECT challenge_streak AS streak, last_challenge_pass >= ${TODAY_IL} - 1 AS alive FROM users WHERE id = $1`, [userId]);
+  return r.alive ? r.streak : 0;
+}
+
+router.get('/daily-status', async (req, res) => {
+  const today = await dailyToday(pool, req.user.id);
+  res.json({
+    played: Boolean(today), result: today ? today.result : null,
+    streak: await currentChallengeStreak(pool, req.user.id),
+    questions: await getConfig('daily_questions'), pass: await getConfig('daily_pass'),
+    rewards: await getConfig('daily_rewards'), streakBonus: await getConfig('daily_streak_bonus'),
+  });
+});
+
 // Locks and returns the caller's session, or null.
 async function lockSession(client, id, userId) {
   if (!UUID_RE.test(id)) return null;
@@ -63,6 +88,14 @@ async function resolveStart(req) {
       fields: { level_id: null, topic_id: topicId, difficulty }, reverse,
       count: await getConfig('free_batch'), seconds: await getConfig(reverse ? 'reverse_question_seconds' : 'question_seconds'),
       gamesLimit: await getConfig('free_games_per_day'),
+    };
+  }
+  if (mode === 'daily') {
+    return {
+      mode, fields: { level_id: null, topic_id: null, difficulty: null }, reverse: false,
+      // No topic: questions come from all topics.
+      pick: { topicId: null, difficultyMix: await getConfig('daily_difficulty_mix') },
+      count: await getConfig('daily_questions'), seconds: await getConfig('daily_question_seconds'),
     };
   }
   if (mode === 'path' || mode === 'master') {
@@ -99,6 +132,7 @@ router.post('/start', async (req, res) => {
   const limits = { hint: await getConfig('hint_limit'), skip: await getConfig('skip_limit'), reveal: await getConfig('reveal_limit') };
   const reviveCost = await getConfig('revive_cost');
   const endless = plan.mode === 'free';
+  const daily = plan.mode === 'daily';
   const { payWith, rewardId } = req.body || {};
   try {
     const out = await withTransaction(async (client) => {
@@ -115,6 +149,11 @@ router.post('/start', async (req, res) => {
           [req.user.id, plan.fields.topic_id, plan.reverse]);
         prevBest = b ? b.best_streak : 0;
       }
+      if (daily) {
+        // One daily challenge per Israel day.
+        await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+        if (await dailyToday(client, req.user.id)) return { status: 409, body: { error: 'daily_done' } };
+      }
       const picked = await pickQuestions(client, { userId: req.user.id, count: plan.count, ...plan.pick });
       const { rows } = await client.query('SELECT * FROM questions WHERE id = ANY($1)', [picked]);
       const byId = new Map(rows.map(r => [r.id, r]));
@@ -124,14 +163,15 @@ router.post('/start', async (req, res) => {
       const { rows: [session] } = await client.query(
         `INSERT INTO quiz_sessions (user_id, mode, level_id, topic_id, difficulty, question_ids, lives, prev_best, reverse, reverse_wrong)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-        [req.user.id, plan.mode, plan.fields.level_id, plan.fields.topic_id, plan.fields.difficulty, ids, lives, prevBest,
+        // The daily challenge has no lives: every question is played and the score decides the prize.
+        [req.user.id, plan.mode, plan.fields.level_id, plan.fields.topic_id, plan.fields.difficulty, ids, daily ? 999 : lives, prevBest,
           plan.reverse, JSON.stringify(wrongs)]
       );
       return {
         status: 201,
         body: {
           sessionId: session.id, mode: plan.mode, levelId: plan.fields.level_id, questionSeconds: plan.seconds,
-          lives: endless ? null : lives, endless, reverse: plan.reverse, topicBest: endless ? prevBest : null,
+          lives: endless || daily ? null : lives, endless, reverse: plan.reverse, topicBest: endless ? prevBest : null,
           reviveCost, helperCosts, limits, questions,
         },
       };
@@ -287,7 +327,8 @@ router.post('/:id/finish', async (req, res) => {
   const cfg = {};
   for (const k of ['path_diamonds_by_stars', 'path_xp_per_correct',
     'master_xp_per_correct', 'master_first_pass_diamonds',
-    'interstitial_min_levels', 'interstitial_every', 'interstitial_min_seconds']) {
+    'interstitial_min_levels', 'interstitial_every', 'interstitial_min_seconds',
+    'daily_pass', 'daily_rewards', 'daily_streak_bonus']) {
     cfg[k] = await getConfig(k);
   }
   const out = await withTransaction(async (client) => {
@@ -305,7 +346,10 @@ router.post('/:id/finish', async (req, res) => {
     let prevStars = 0;
     let masterPassed = false;
     let reward;
-    if (session.mode === 'path') {
+    let daily = null;
+    if (session.mode === 'daily') {
+      ({ reward, daily } = await finishDaily(client, req.user.id, session, correct, total, cfg));
+    } else if (session.mode === 'path') {
       const { rows } = await client.query(
         'SELECT stars FROM user_level_progress WHERE user_id = $1 AND level_id = $2 FOR UPDATE',
         [req.user.id, session.level_id]);
@@ -362,6 +406,7 @@ router.post('/:id/finish', async (req, res) => {
       diamondsEarned: reward.diamonds, xpEarned,
       interstitial,
       user: publicUser(user),
+      ...(daily ? { daily } : {}),
     };
     if (endless) {
       const { rows: [b] } = await client.query(
@@ -376,5 +421,27 @@ router.post('/:id/finish', async (req, res) => {
   });
   res.status(out.status).json(out.body);
 });
+
+// Daily challenge prize by score, plus a bonus on every 3rd / 7th day of a streak of passed challenges.
+async function finishDaily(client, userId, session, correct, total, cfg) {
+  const tier = correct === total ? 'perfect' : correct >= cfg.daily_pass ? 'pass' : 'fail';
+  const prize = cfg.daily_rewards[tier];
+  let streak = 0;
+  let bonus = null;
+  if (tier !== 'fail') {
+    streak = await currentChallengeStreak(client, userId) + 1;
+    bonus = streak % 7 === 0 ? cfg.daily_streak_bonus[7] : streak % 3 === 0 ? cfg.daily_streak_bonus[3] : null;
+    await client.query(`UPDATE users SET challenge_streak = $2, last_challenge_pass = ${TODAY_IL} WHERE id = $1`, [userId, streak]);
+  } else {
+    await client.query('UPDATE users SET challenge_streak = 0 WHERE id = $1', [userId]);
+  }
+  const diamonds = prize.diamonds + (bonus ? bonus.diamonds : 0);
+  const coins = prize.coins + (bonus ? bonus.coins : 0);
+  if (coins > 0) await applyCoins(client, userId, coins, 'daily_challenge', session.id);
+  return {
+    reward: { diamonds, xp: prize.points },
+    daily: { tier, streak, bonus, coinsEarned: coins, pass: cfg.daily_pass },
+  };
+}
 
 module.exports = router;

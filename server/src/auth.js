@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const pool = require('./db');
 
-const AVATARS = ['🦁', '🦊', '🐼', '🐯', '🦉', '🐬', '🦄', '🐲', '🐙', '🦅', '🐺', '🐸'];
+const { AVATARS } = require('./avatars');
 
 function createToken() {
   return crypto.randomBytes(32).toString('base64url');

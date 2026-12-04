@@ -3,6 +3,7 @@ const { requireUser, publicUser } = require('../auth');
 const { getConfig } = require('../config');
 const { withTransaction } = require('../services/tx');
 const { applyDiamonds } = require('../services/diamonds');
+const { applyCoins } = require('../services/coins');
 const play = require('../services/playVerifier');
 
 const NO_ADS_MAX_ACCOUNTS = 3;
@@ -41,6 +42,8 @@ router.post('/verify', async (req, res) => {
       await client.query('INSERT INTO purchase_grants (purchase_token, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [purchaseToken, req.user.id]);
       await client.query('UPDATE users SET no_ads = true WHERE id = $1', [req.user.id]);
       granted = true;
+    } else if (granted && product.coins) {
+      await applyCoins(client, req.user.id, product.coins, 'purchase', check.orderId || purchaseToken);
     } else if (granted) {
       await applyDiamonds(client, req.user.id, product.diamonds, 'purchase', check.orderId || purchaseToken);
     }

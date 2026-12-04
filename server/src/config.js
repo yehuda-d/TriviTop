@@ -68,7 +68,20 @@ const DEFAULTS = {
     diamonds_medium: { diamonds: 350 },
     diamonds_large: { diamonds: 900 },
     no_ads: { noAds: true },
+    coins_small: { coins: 300 },
+    coins_large: { coins: 1000 },
   },
+  daily_questions: 10,
+  daily_question_seconds: 20,
+  daily_difficulty_mix: { 1: 40, 2: 40, 3: 20 },
+  daily_pass: 7,
+  daily_rewards: {
+    fail: { diamonds: 0, coins: 0, points: 10 },
+    pass: { diamonds: 15, coins: 20, points: 50 },
+    perfect: { diamonds: 30, coins: 40, points: 100 },
+  },
+  // Extra reward on these days of a streak of passed challenges (every 7th day pays the 7 bonus, every 3rd the 3 bonus).
+  daily_streak_bonus: { 3: { diamonds: 10, coins: 20 }, 7: { diamonds: 30, coins: 50 } },
 };
 
 const TTL_MS = 60 * 1000;
