@@ -17,7 +17,7 @@ const USER_MESSAGES: Record<string, string> = {
   free_limit: strings.freeLimitReached,
 };
 
-type Opts = { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown };
+type Opts = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
 
 async function once(path: string, { method = 'GET', body }: Opts): Promise<Response> {
   const token = await ensureGuest();
@@ -55,6 +55,7 @@ export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
 export const api = {
   getMe: () => request<User>('/api/me'),
   updateMe: (body: { nickname?: string; avatar?: string }) => request<User>('/api/me', { method: 'PATCH', body }),
+  deleteMe: () => request<void>('/api/me', { method: 'DELETE' }),
   getTopics: () => request<Topic[]>('/api/topics'),
   getPath: () => request<PathResponse>('/api/path'),
   startQuiz: (body: StartQuizBody) => request<StartQuizResponse>('/api/quiz/start', { method: 'POST', body }),

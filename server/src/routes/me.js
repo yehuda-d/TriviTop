@@ -28,4 +28,10 @@ router.patch('/', async (req, res) => {
   res.json(publicUser(rows[0]));
 });
 
+// Deletes the account and, through ON DELETE CASCADE, every row that belongs to it.
+router.delete('/', async (req, res) => {
+  await pool.query('DELETE FROM users WHERE id = $1', [req.user.id]);
+  res.status(204).end();
+});
+
 module.exports = router;

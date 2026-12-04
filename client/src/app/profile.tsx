@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
 import type { User } from '@/api/types';
@@ -10,7 +10,9 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { strings } from '@/strings/he';
 import { router } from 'expo-router';
 import type { OtherProfile } from '@/api/economy';
-import { getGoogleIdToken } from '@/auth/google';
+import { getGoogleIdToken, signOutGoogle } from '@/auth/google';
+import { clearToken } from '@/api/session';
+import { API_URL } from '@/api/http';
 import { linkGoogleAccount } from '@/auth/googleFlow';
 import { GoogleConflictModal } from '@/components/GoogleConflictModal';
 import { colors, fonts, radius } from '@/theme';
@@ -44,6 +46,32 @@ export default function Profile() {
     setConflict(null);
     conflictResolver.current?.(keep);
     conflictResolver.current = null;
+  };
+
+  const deleteAccount = async () => {
+    setBusy(true);
+    try {
+      await api.deleteMe();
+      await clearToken();
+      await signOutGoogle();
+      router.replace('/');
+    } catch (e) {
+      setStatus({ ok: false, text: e instanceof ApiError ? e.userMessage : strings.errorGeneric });
+      setBusy(false);
+    }
+  };
+  // Two confirmations: deleting is final.
+  const askDelete = () => {
+    Alert.alert(strings.deleteAccountTitle, strings.deleteAccountBody, [
+      { text: strings.cancel, style: 'cancel' },
+      {
+        text: strings.deleteAccount, style: 'destructive', onPress: () => Alert.alert(
+          strings.deleteAccountConfirmTitle, strings.deleteAccountConfirmBody, [
+            { text: strings.cancel, style: 'cancel' },
+            { text: strings.deleteAccountYes, style: 'destructive', onPress: deleteAccount },
+          ]),
+      },
+    ]);
   };
 
   const fetchMe = () => {
@@ -105,6 +133,14 @@ export default function Profile() {
       ) : (
         <GoldButton variant="outline" title={`G  ${strings.googleSignIn}`} onPress={signInGoogle} />
       )}
+      <View style={styles.footer}>
+        <Pressable onPress={() => Linking.openURL(`${API_URL}/privacy`)}>
+          <Text style={styles.footerLink}>{strings.privacyPolicy}</Text>
+        </Pressable>
+        <Pressable onPress={askDelete} disabled={busy}>
+          <Text style={[styles.footerLink, styles.danger]}>{strings.deleteAccount}</Text>
+        </Pressable>
+      </View>
       <GoogleConflictModal current={me} other={conflict} onChoose={onConflictChoice} />
     </ScrollView>
   );
@@ -130,5 +166,8 @@ const styles = StyleSheet.create({
   selected: { borderColor: colors.goldLight, borderWidth: 2, backgroundColor: 'rgba(245,158,11,0.25)' },
   avatarText: { fontSize: 28 },
   status: { fontFamily: fonts.bold, textAlign: 'center' },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, paddingHorizontal: 4 },
+  footerLink: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted, textDecorationLine: 'underline' },
+  danger: { color: colors.error },
   linked: { fontFamily: fonts.bold, fontSize: 15, color: colors.success, textAlign: 'center' },
 });
