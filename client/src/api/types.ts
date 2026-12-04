@@ -13,11 +13,12 @@ export type PublicQuestion = { id: number; text: string; answers: string[]; imag
 export type StartQuizBody =
   | { mode: 'free'; topicId: number; difficulty: 1 | 2 | 3; reverse?: boolean; payWith?: 'ad'; rewardId?: string }
   | { mode: 'path'; levelId: number }
-  | { mode: 'master'; levelId: number };
+  | { mode: 'master'; levelId: number }
+  | { mode: 'daily' };
 export type HelperKind = 'hint' | 'skip' | 'reveal';
 export type StartQuizResponse = {
   sessionId: string; questionSeconds: number; questions: PublicQuestion[];
-  mode?: 'path' | 'free' | 'master'; levelId?: number | null; lives?: number | null; reviveCost?: number;
+  mode?: 'path' | 'free' | 'master' | 'daily'; levelId?: number | null; lives?: number | null; reviveCost?: number;
   endless?: boolean; reverse?: boolean; topicBest?: number | null;
   helperCosts?: Record<HelperKind, number>; limits?: Record<HelperKind, number>;
 };
@@ -34,7 +35,14 @@ export type Leaderboard = { period: LeaderboardPeriod; top: LeaderboardRow[]; me
 export type FinishResponse = {
   correct: number; total: number; stars: number; prevStars: number;
   diamondsEarned: number; xpEarned: number; user: User; interstitial?: boolean;
-  mode?: 'path' | 'free' | 'master'; levelId?: number | null; failed?: boolean; masterPassed?: boolean;
+  mode?: 'path' | 'free' | 'master' | 'daily'; levelId?: number | null; failed?: boolean; masterPassed?: boolean;
   bestStreak?: number; topicBest?: number; newRecord?: boolean; reverse?: boolean;
+  daily?: DailyOutcome;
+};
+export type Prize = { diamonds: number; coins: number; points?: number };
+export type DailyOutcome = { tier: 'fail' | 'pass' | 'perfect'; streak: number; bonus: Prize | null; coinsEarned: number; pass: number };
+export type DailyStatus = {
+  played: boolean; result: FinishResponse | null; streak: number; questions: number; pass: number;
+  rewards: Record<'fail' | 'pass' | 'perfect', Prize>; streakBonus: Record<string, Prize>;
 };
 export type ReportReason = 'wrong_answer' | 'unclear';

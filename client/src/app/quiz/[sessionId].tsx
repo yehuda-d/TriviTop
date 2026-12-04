@@ -120,7 +120,9 @@ function Quiz({ start }: { start: StartQuizResponse }) {
         ) : (
           <>
             <Text style={styles.progressText}>{`${quiz.index + 1}/${quiz.total}`}</Text>
-            <Text style={styles.hearts}>{'❤️'.repeat(quiz.lives) + '🤍'.repeat(Math.max(0, (start.lives ?? 3) - quiz.lives))}</Text>
+            {start.lives != null ? (
+              <Text style={styles.hearts}>{'❤️'.repeat(quiz.lives) + '🤍'.repeat(Math.max(0, start.lives - quiz.lives))}</Text>
+            ) : null}
           </>
         )}
         <View style={[styles.timer, quiz.secondsLeft <= 5 && styles.timerLow]}>

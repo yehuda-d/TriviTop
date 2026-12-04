@@ -3,7 +3,8 @@ import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
 import type { User } from '@/api/types';
-import { AVATARS } from '@/avatars';
+import { AVATAR_LIST } from '@/avatars';
+import { AvatarBadge } from '@/components/AvatarBadge';
 import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -106,7 +107,7 @@ export default function Profile() {
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <ScreenHeader title={strings.profile} />
-      <Text style={styles.bigAvatar}>{avatar}</Text>
+      <View style={styles.bigAvatar}><AvatarBadge avatar={avatar} size={110} /></View>
       <View style={styles.stats}>
         <Text style={styles.stat}>{`💎 ${me.diamonds} ${strings.diamonds}`}</Text>
         <Text style={styles.stat}>{`🪙 ${me.coins ?? 0} ${strings.coins}`}</Text>
@@ -121,12 +122,18 @@ export default function Profile() {
         placeholderTextColor={colors.textMuted}
       />
       <Text style={styles.label}>{strings.avatar}</Text>
+      <Text style={styles.unlockNote}>{strings.avatarsUnlockNote}</Text>
       <View style={styles.grid}>
-        {AVATARS.map(a => (
-          <Pressable key={a} onPress={() => setAvatar(a)} style={[styles.avatarCell, a === avatar && styles.selected]}>
-            <Text style={styles.avatarText}>{a}</Text>
-          </Pressable>
-        ))}
+        {AVATAR_LIST.map(a => {
+          // Locked until the player has enough points; the current avatar always stays selectable.
+          const locked = me.xp < a.xp && a.emoji !== me.avatar;
+          return (
+            <Pressable key={a.emoji} disabled={locked} onPress={() => setAvatar(a.emoji)} style={[styles.avatarCell, a.emoji === avatar && styles.selected]}>
+              <AvatarBadge avatar={a.emoji} size={54} dim={locked} />
+              {locked ? <Text style={styles.lock}>{`🔒 ${a.xp}`}</Text> : null}
+            </Pressable>
+          );
+        })}
       </View>
       {status ? <Text style={[styles.status, { color: status.ok ? colors.success : colors.error }]}>{status.text}</Text> : null}
       <GoldButton title={strings.save} onPress={save} disabled={busy} />
@@ -154,7 +161,7 @@ export default function Profile() {
 const styles = StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 16, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bigAvatar: { fontSize: 72, textAlign: 'center' },
+  bigAvatar: { alignItems: 'center' },
   stats: { flexDirection: 'row', justifyContent: 'center', gap: 20 },
   stat: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldLight },
   label: { fontFamily: fonts.bold, fontSize: 16, color: colors.textMuted },
@@ -164,12 +171,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(30,58,138,0.45)',
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  avatarCell: {
-    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(251,191,36,0.3)', backgroundColor: 'rgba(30,58,138,0.45)',
-  },
-  selected: { borderColor: colors.goldLight, borderWidth: 2, backgroundColor: 'rgba(245,158,11,0.25)' },
-  avatarText: { fontSize: 28 },
+  avatarCell: { width: 64, alignItems: 'center', paddingVertical: 4, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
+  selected: { borderColor: colors.goldLight, backgroundColor: 'rgba(245,158,11,0.2)' },
+  unlockNote: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
+  lock: { fontFamily: fonts.bold, fontSize: 11, color: colors.textMuted, marginTop: 2 },
   status: { fontFamily: fonts.bold, textAlign: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, paddingHorizontal: 4 },
   footerLink: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted, textDecorationLine: 'underline' },

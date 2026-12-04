@@ -5,6 +5,7 @@ import { AdCancelledError, showRewarded } from '@/ads/ads';
 import { ApiError, api } from '@/api/client';
 import { economy, type StoreProduct } from '@/api/economy';
 import type { User } from '@/api/types';
+import { CoinsPanel } from '@/components/CoinsPanel';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { retryUntilVerified } from '@/economy/retry';
@@ -14,6 +15,7 @@ import { colors, fonts, radius } from '@/theme';
 
 const REWARDED_DIAMONDS = 15;
 const PACKS = ['diamonds_small', 'diamonds_medium', 'diamonds_large'];
+const COIN_PACKS = ['coins_small', 'coins_large'];
 
 export default function Store() {
   const insets = useSafeAreaInsets();
@@ -64,32 +66,44 @@ export default function Store() {
   };
 
   const diamondsOf = (id: string) => products.find(p => p.productId === id)?.diamonds ?? 0;
+  const coinsOf = (id: string) => products.find(p => p.productId === id)?.coins ?? 0;
 
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <ScreenHeader title={strings.storeTitle} />
-      {me ? <Text style={styles.balance}>{`💎 ${me.diamonds}`}</Text> : null}
+      {me ? <Text style={styles.balance}>{`💎 ${me.diamonds}   🪙 ${me.coins ?? 0}`}</Text> : null}
 
+      <Text style={styles.section}>{strings.diamondsSection}</Text>
       <GoldButton title={strings.watchForDiamonds(REWARDED_DIAMONDS)} onPress={watchForDiamonds} disabled={busy} />
 
       {storeDown ? <Text style={styles.soon}>{strings.storeSoon}</Text> : !prices ? <ActivityIndicator color={colors.goldBorder} /> : (
-        <>
-          {PACKS.map((id, i) => (
-            <View key={id} style={[styles.card, i === PACKS.length - 1 && styles.best]}>
-              {i === PACKS.length - 1 ? <Text style={styles.badge}>{strings.bestValue}</Text> : null}
-              <Text style={styles.amount}>{strings.diamondsPack(diamondsOf(id))}</Text>
-              <GoldButton title={prices[id] ?? '—'} onPress={() => purchase(id)} disabled={busy || !prices[id]} />
-            </View>
-          ))}
-          {!me?.noAds ? (
-            <View style={styles.card}>
-              <Text style={styles.amount}>{`🚫 ${strings.noAdsTitle}`}</Text>
-              <Text style={styles.desc}>{strings.noAdsBody}</Text>
-              <GoldButton title={prices.no_ads ?? '—'} onPress={() => purchase('no_ads')} disabled={busy || !prices.no_ads} />
-            </View>
-          ) : null}
-        </>
+        PACKS.map((id, i) => (
+          <View key={id} style={[styles.card, i === PACKS.length - 1 && styles.best]}>
+            {i === PACKS.length - 1 ? <Text style={styles.badge}>{strings.bestValue}</Text> : null}
+            <Text style={styles.amount}>{strings.diamondsPack(diamondsOf(id))}</Text>
+            <GoldButton title={prices[id] ?? '—'} onPress={() => purchase(id)} disabled={busy || !prices[id]} />
+          </View>
+        ))
       )}
+
+      {/* Coins: the free ways (daily refill, a video, converting diamonds) work even when Play billing is down. */}
+      <Text style={styles.section}>{strings.coinsSection}</Text>
+      <CoinsPanel onUser={setMe} />
+      {prices ? COIN_PACKS.map((id, i) => (
+        <View key={id} style={[styles.card, i === COIN_PACKS.length - 1 && styles.best]}>
+          {i === COIN_PACKS.length - 1 ? <Text style={styles.badge}>{strings.bestValue}</Text> : null}
+          <Text style={styles.amount}>{strings.coinsPack(coinsOf(id))}</Text>
+          <GoldButton title={prices[id] ?? '—'} onPress={() => purchase(id)} disabled={busy || !prices[id]} />
+        </View>
+      )) : null}
+
+      {prices && !me?.noAds ? (
+        <View style={styles.card}>
+          <Text style={styles.amount}>{`🚫 ${strings.noAdsTitle}`}</Text>
+          <Text style={styles.desc}>{strings.noAdsBody}</Text>
+          <GoldButton title={prices.no_ads ?? '—'} onPress={() => purchase('no_ads')} disabled={busy || !prices.no_ads} />
+        </View>
+      ) : null}
       {message ? <Text style={[styles.message, { color: message.ok ? colors.success : colors.error }]}>{message.text}</Text> : null}
     </ScrollView>
   );
@@ -105,6 +119,7 @@ const styles = StyleSheet.create({
   },
   best: { borderColor: colors.goldLight, borderWidth: 2 },
   badge: { alignSelf: 'center', fontFamily: fonts.black, fontSize: 13, color: colors.navy, backgroundColor: colors.goldLight, paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.pill, overflow: 'hidden' },
+  section: { fontFamily: fonts.black, fontSize: 20, color: colors.goldLight, marginTop: 8 },
   amount: { fontFamily: fonts.black, fontSize: 24, color: colors.goldLight, textAlign: 'center' },
   desc: { fontFamily: fonts.regular, fontSize: 14, color: colors.text, textAlign: 'center' },
   message: { fontFamily: fonts.bold, textAlign: 'center' },

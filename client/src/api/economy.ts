@@ -7,7 +7,7 @@ export type HelperBody = { questionId: number; payWith: PayWith; rewardId?: stri
 export type DailyState = { available: boolean; streakDay: number; amount: number };
 export type WheelPrize = { type: 'diamonds' | 'coins' | 'hint' | 'double_xp'; amount?: number; minutes?: number };
 export type WheelState = { freeAvailable: boolean; extraSpinsLeft: number; prizes: WheelPrize[] };
-export type StoreProduct = { productId: string; diamonds?: number; noAds?: boolean };
+export type StoreProduct = { productId: string; diamonds?: number; coins?: number; noAds?: boolean };
 export type CoinState = {
   user: User; refill: { available: boolean; to: number }; ads: { left: number; coins: number };
   convert: { diamonds: number; coins: number };

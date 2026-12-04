@@ -5,7 +5,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { bgGradient, colors } from '@/theme';
+import { colors } from '@/theme';
+import { useWorldGradient } from '@/worldTheme';
 import { recoverPurchases } from '@/store/iap';
 
 SplashScreen.preventAutoHideAsync();
@@ -18,6 +19,7 @@ const theme = {
 
 export default function RootLayout() {
   const [loaded] = useFonts({ Heebo_400Regular, Heebo_700Bold, Heebo_900Black });
+  const gradient = useWorldGradient();
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
@@ -34,7 +36,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <View style={styles.root}>
-        <LinearGradient colors={bgGradient} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={gradient} style={StyleSheet.absoluteFill} />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
       </View>
