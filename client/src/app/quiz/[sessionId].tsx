@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api , ApiError } from '@/api/client';
 import { API_URL } from '@/api/http';
@@ -100,9 +100,18 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   };
   const topicBest = Math.max(start.topicBest ?? 0, quiz.bestStreak);
 
-  const report = async () => {
-    setReported(question.id);
-    api.reportQuestion(question.id, 'wrong_answer').catch(() => {});
+  // Ask first: the link is easy to tap by mistake. The player picks a reason or cancels.
+  const report = () => {
+    const id = question.id;
+    const send = (reason: 'wrong_answer' | 'unclear') => {
+      setReported(id);
+      api.reportQuestion(id, reason).catch(() => {});
+    };
+    Alert.alert(strings.reportTitle, strings.reportBody, [
+      { text: strings.reportWrongAnswer, onPress: () => send('wrong_answer') },
+      { text: strings.reportUnclear, onPress: () => send('unclear') },
+      { text: strings.cancel, style: 'cancel' },
+    ], { cancelable: true });
   };
 
   const headline = feedback
