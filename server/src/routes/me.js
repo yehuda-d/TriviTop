@@ -1,12 +1,13 @@
 const { Router } = require('express');
 const pool = require('../db');
 const { AVATARS, publicUser, requireUser } = require('../auth');
+const { avatarUnlocked } = require('../avatars');
 
 const router = Router();
 router.use(requireUser);
 
 router.get('/', (req, res) => {
-  res.json({ ...publicUser(req.user), linked: Boolean(req.user.google_id) });
+  res.json(publicUser(req.user));
 });
 
 router.patch('/', async (req, res) => {
@@ -19,6 +20,8 @@ router.patch('/', async (req, res) => {
   }
   if (avatar !== undefined) {
     if (!AVATARS.includes(avatar)) return res.status(400).json({ error: 'invalid_avatar' });
+    // Keeping the current avatar is always fine, even if it is now above the player's points.
+    if (avatar !== req.user.avatar && !avatarUnlocked(avatar, req.user.xp)) return res.status(403).json({ error: 'avatar_locked' });
     updates.avatar = avatar;
   }
   const { rows } = await pool.query(

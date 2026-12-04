@@ -51,5 +51,11 @@ INSERT INTO config (key, value) VALUES
   ('interstitial_min_levels', '5'),
   ('interstitial_every', '4'),
   ('interstitial_min_seconds', '300'),
-  ('products', '{"diamonds_small":{"diamonds":100},"diamonds_medium":{"diamonds":350},"diamonds_large":{"diamonds":900},"no_ads":{"noAds":true}}')
+  ('products', '{"diamonds_small":{"diamonds":100},"diamonds_medium":{"diamonds":350},"diamonds_large":{"diamonds":900},"no_ads":{"noAds":true},"coins_small":{"coins":300},"coins_large":{"coins":1000}}'),
+  ('daily_questions', '10'),
+  ('daily_question_seconds', '20'),
+  ('daily_difficulty_mix', '{"1":40,"2":40,"3":20}'),
+  ('daily_pass', '7'),
+  ('daily_rewards', '{"fail":{"diamonds":0,"coins":0,"points":10},"pass":{"diamonds":15,"coins":20,"points":50},"perfect":{"diamonds":30,"coins":40,"points":100}}'),
+  ('daily_streak_bonus', '{"3":{"diamonds":10,"coins":20},"7":{"diamonds":30,"coins":50}}')
 ON CONFLICT (key) DO NOTHING;

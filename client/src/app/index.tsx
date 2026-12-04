@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
@@ -12,6 +12,8 @@ import { startQuizAndGo } from '@/quiz/startQuiz';
 import { economy, type DailyState } from '@/api/economy';
 import { DailyBonusModal } from '@/components/DailyBonusModal';
 import { strings } from '@/strings/he';
+import { setWorld } from '@/worldTheme';
+import { AvatarBadge } from '@/components/AvatarBadge';
 import { colors, fonts } from '@/theme';
 
 const messageOf = (e: unknown) => (e instanceof ApiError ? e.userMessage : strings.errorGeneric);
@@ -68,6 +70,12 @@ export default function Home() {
     }
   };
 
+  // The background follows the world the player is in now.
+  useEffect(() => {
+    const at = path?.levels.find(l => l.id === path.currentLevelId);
+    if (at) setWorld(at.world);
+  }, [path]);
+
   if (error && !path) return <ErrorRetry message={error} onRetry={load} />;
   if (!path || !me) {
     return <View style={styles.center}><ActivityIndicator color={colors.goldBorder} size="large" /></View>;
@@ -89,7 +97,7 @@ export default function Home() {
             <Text style={styles.avatar}>🏆</Text>
           </Pressable>
           <Pressable accessibilityLabel={strings.profile} onPress={() => router.push('/profile')} hitSlop={12}>
-            <Text style={styles.avatar}>{me.avatar}</Text>
+            <AvatarBadge avatar={me.avatar} size={42} />
           </Pressable>
         </View>
       </View>
@@ -111,6 +119,7 @@ export default function Home() {
           <View style={styles.cell}><GoldButton variant="outline" title={`🎡 ${strings.wheel}`} onPress={() => router.push('/wheel')} /></View>
           <View style={styles.cell}><GoldButton variant="outline" title={`🔄 ${strings.reverse}`} onPress={() => router.push({ pathname: '/free-play', params: { reverse: '1' } })} /></View>
         </View>
+        <GoldButton variant="outline" title={strings.dailyChallenge} onPress={() => router.push('/daily')} />
       </View>
       <DailyBonusModal state={daily} busy={claiming} onClaim={claimDaily} />
     </View>

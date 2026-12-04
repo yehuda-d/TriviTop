@@ -7,6 +7,7 @@ import { ErrorRetry } from '@/components/ErrorRetry';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
+import { AvatarBadge } from '@/components/AvatarBadge';
 
 const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
@@ -58,7 +59,7 @@ function Row({ row }: { row: LeaderboardRow }) {
   return (
     <View style={[styles.row, row.isMe && styles.rowMe]}>
       <Text style={styles.rank}>{MEDALS[row.rank] ?? row.rank}</Text>
-      <Text style={styles.avatar}>{row.avatar}</Text>
+      <AvatarBadge avatar={row.avatar} size={38} />
       <Text style={styles.name} numberOfLines={1}>{row.nickname}</Text>
       <Text style={styles.points}>{row.points}</Text>
     </View>
@@ -84,7 +85,6 @@ const styles = StyleSheet.create({
   },
   rowMe: { borderColor: colors.goldLight, borderWidth: 2, backgroundColor: 'rgba(245,158,11,0.22)' },
   rank: { width: 34, fontFamily: fonts.black, fontSize: 18, color: colors.goldBorder, textAlign: 'center' },
-  avatar: { fontSize: 24 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.white },
   points: { fontFamily: fonts.black, fontSize: 16, color: colors.goldLight },
   empty: { fontFamily: fonts.bold, color: colors.textMuted, textAlign: 'center', marginTop: 30 },

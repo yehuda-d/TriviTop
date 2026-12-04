@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const pool = require('./db');
 
-const AVATARS = ['🦁', '🦊', '🐼', '🐯', '🦉', '🐬', '🦄', '🐲', '🐙', '🦅', '🐺', '🐸'];
+const { AVATARS } = require('./avatars');
 
 function createToken() {
   return crypto.randomBytes(32).toString('base64url');
@@ -15,6 +15,8 @@ function publicUser(row) {
   return {
     id: row.id, nickname: row.nickname, avatar: row.avatar, diamonds: row.diamonds, xp: row.xp,
     noAds: row.no_ads === true, freeHints: row.free_hints || 0, coins: row.coins || 0,
+    // Every response that returns the player says whether Google is linked, so the app never forgets it.
+    linked: Boolean(row.google_id),
   };
 }
 

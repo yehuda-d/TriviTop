@@ -37,7 +37,8 @@ export default function ResultScreen() {
       setBusy(false);
     }
   };
-  const headline = result.mode === 'master'
+  const daily = result.mode === 'daily' ? result.daily : undefined;
+  const headline = daily ? strings.dailyHeadline[daily.tier] : result.mode === 'master'
     ? (result.masterPassed ? strings.masterPassed : strings.masterFailed)
     : result.failed ? strings.levelFailed
       : result.mode === 'free' && result.newRecord ? strings.newRecord : null;
@@ -74,7 +75,8 @@ export default function ResultScreen() {
           <Text style={styles.xp}>{strings.bestLabel(result.topicBest ?? 0)}</Text>
         </>
       ) : null}
-      {result.mode !== 'master' && !endless ? (
+      {daily && daily.streak > 0 ? <Text style={styles.xp}>{strings.dailyStreak(daily.streak)}</Text> : null}
+      {result.mode !== 'master' && result.mode !== 'daily' && !endless ? (
       <View style={styles.stars}>
         {scales.map((v, i) => (
           <Animated.Text key={i} style={[styles.star, i >= result.stars && styles.starEmpty, { transform: [{ scale: v }] }]}>★</Animated.Text>
@@ -83,6 +85,8 @@ export default function ResultScreen() {
       ) : null}
       <Text style={styles.score}>{`${result.correct}/${result.total}`}</Text>
       <Text style={styles.reward}>{`+${result.diamondsEarned} 💎`}</Text>
+      {daily && daily.coinsEarned > 0 ? <Text style={styles.reward}>{strings.coinsEarned(daily.coinsEarned)}</Text> : null}
+      {daily?.bonus ? <Text style={styles.xp}>{strings.dailyBonusWon(daily.bonus.diamonds, daily.bonus.coins)}</Text> : null}
       <Text style={styles.xp}>{strings.points(result.xpEarned)}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.buttons}>
@@ -91,7 +95,8 @@ export default function ResultScreen() {
           onPress={async () => { if (result.interstitial) await showInterstitial(); router.replace('/'); }}
         />
         {canTryMaster ? <GoldButton title={strings.masterTry} onPress={startMaster} disabled={busy} /> : null}
-        <GoldButton variant="outline" title={needAd ? strings.watchToPlay : strings.playAgain} onPress={again} disabled={busy} />
+        {/* The daily challenge is once a day, so there is no "play again". */}
+        {!daily ? <GoldButton variant="outline" title={needAd ? strings.watchToPlay : strings.playAgain} onPress={again} disabled={busy} /> : null}
       </View>
     </View>
   );

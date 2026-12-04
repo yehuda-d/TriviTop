@@ -5,7 +5,7 @@ import {
 import { economy } from '@/api/economy';
 import type { User } from '@/api/types';
 
-export const PRODUCT_IDS = ['diamonds_small', 'diamonds_medium', 'diamonds_large', 'no_ads'] as const;
+export const PRODUCT_IDS = ['diamonds_small', 'diamonds_medium', 'diamonds_large', 'coins_small', 'coins_large', 'no_ads'] as const;
 const NON_CONSUMABLE = new Set(['no_ads']);
 
 let connected: Promise<unknown> | null = null;

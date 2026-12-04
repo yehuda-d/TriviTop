@@ -6,3 +6,6 @@ build/
 *.log
 .DS_Store
 .superpowers/
+
+# Browser automation snapshots (may contain account details)
+.playwright-mcp/
