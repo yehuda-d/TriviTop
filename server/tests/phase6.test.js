@@ -94,3 +94,9 @@ describe('coin packs', () => {
     delete process.env.GOOGLE_PLAY_SERVICE_ACCOUNT;
   });
 });
+
+test('saving the profile keeps the Google link flag', async () => {
+  await pool.query("UPDATE users SET google_id = 'g-1' WHERE id = $1", [user.id]);
+  const r = await request(app).patch('/api/me').set(auth).send({ nickname: 'שחקן טוב' });
+  expect(r.body.linked).toBe(true);
+});
