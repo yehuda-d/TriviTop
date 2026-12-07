@@ -1,3 +1,4 @@
+require('./instrument'); // must stay first
 const http = require('http');
 const app = require('./src/app');
 const { attachDuels } = require('./src/duel/socket');

@@ -79,7 +79,14 @@
           "color": "#f59e0b"
         }
       ],
-      "@sentry/react-native",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "trivitop",
+          "project": "trivitop-app"
+        }
+      ],
       "expo-asset"
     ],
     "experiments": {

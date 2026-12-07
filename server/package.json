@@ -19,6 +19,7 @@
   "type": "commonjs",
   "dependencies": {
     "@google/genai": "^3.6.1",
+    "@sentry/node": "^11.23.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "google-auth-library": "^11.3.4",

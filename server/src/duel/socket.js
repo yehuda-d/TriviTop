@@ -1,4 +1,5 @@
 const { Server } = require('socket.io');
+const Sentry = require('@sentry/node');
 const pool = require('../db');
 const { hashToken } = require('../auth');
 const { getConfig } = require('../config');
@@ -41,7 +42,7 @@ function attachDuels(httpServer, engine = new DuelManager({ pool, loadSettings: 
       try {
         reply({ ok: true, ...(await fn(payload || {})) });
       } catch (err) {
-        if (!(err instanceof DuelError)) console.error(`socket ${event}`, err);
+        if (!(err instanceof DuelError)) { console.error(`socket ${event}`, err); Sentry.captureException(err); }
         reply({ error: err instanceof DuelError ? err.code : 'server_error' });
       }
     });

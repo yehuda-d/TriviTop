@@ -15,13 +15,17 @@ import { startAudio } from '@/sound/sound';
 
 SplashScreen.preventAutoHideAsync();
 
-// Crash reports (including native crashes on startup). Off until a DSN is configured, and in development.
+// Crash reports (including native crashes on startup), traces and logs. Off when no DSN is set.
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 Sentry.init({
   dsn: SENTRY_DSN,
-  enabled: !!SENTRY_DSN && !__DEV__ && Platform.OS !== 'web',
+  enabled: !!SENTRY_DSN,
+  environment: __DEV__ ? 'development' : 'production',
+  // Players are anonymous: no IP address or other personal data.
   sendDefaultPii: false,
-  tracesSampleRate: 0,
+  // Every trace while developing, a sample of real players.
+  tracesSampleRate: __DEV__ ? 1.0 : 0.1,
+  enableLogs: true,
 });
 
 // The navigator paints its own background; make it transparent so the gradient shows through.

@@ -44,6 +44,9 @@ app.use('/api/achievements', require('./routes/achievements'));
 app.use('/api/duel', require('./routes/duel'));
 app.use('/api/feedback', require('./routes/feedback'));
 
+// Unexpected errors go to Sentry (when configured), then to the handler below.
+if (process.env.SENTRY_DSN) require('@sentry/node').setupExpressErrorHandler(app);
+
 // Unexpected errors: log them (Render logs) and answer JSON instead of Express's HTML page.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
