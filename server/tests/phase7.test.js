@@ -203,3 +203,13 @@ describe('push service', () => {
     expect(rows).toEqual([{ token: 'ExponentPushToken[a]' }]);
   });
 });
+
+describe('app links', () => {
+  test('assetlinks.json lists the app and its signing keys', async () => {
+    const res = await request(app).get('/.well-known/assetlinks.json');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/application\/json/);
+    expect(res.body[0].target).toMatchObject({ namespace: 'android_app', package_name: 'com.trivitop.app' });
+    expect(res.body[0].target.sha256_cert_fingerprints.length).toBeGreaterThanOrEqual(2);
+  });
+});

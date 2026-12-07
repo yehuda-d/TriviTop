@@ -22,6 +22,7 @@ app.get('/health', async (req, res) => {
   }
 });
 
+app.use('/', require('./routes/assetlinks'));
 app.use('/invite', require('./routes/invite'));
 app.use('/', require('./routes/legal'));
 app.use('/api/auth', require('./routes/auth'));
