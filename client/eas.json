@@ -16,7 +16,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com",
         "EXPO_PUBLIC_ADS_TRUST_CLIENT": "true",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "888743802049-so6sbm56hj1q1k066cb13848vh1ia7gs.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "888743802049-so6sbm56hj1q1k066cb13848vh1ia7gs.apps.googleusercontent.com",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "production": {
@@ -25,7 +26,8 @@
         "EXPO_PUBLIC_API_URL": "https://trivitop.onrender.com",
         "EXPO_PUBLIC_ADMOB_REWARDED_ID": "ca-app-pub-3992304788759120/1034982005",
         "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-3992304788759120/2503655542",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "888743802049-so6sbm56hj1q1k066cb13848vh1ia7gs.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "888743802049-so6sbm56hj1q1k066cb13848vh1ia7gs.apps.googleusercontent.com",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
   },

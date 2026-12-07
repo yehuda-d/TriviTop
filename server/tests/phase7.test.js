@@ -127,6 +127,11 @@ describe('push tokens and duel invites', () => {
     expect((await b.post('/api/me/push-token', { token })).status).toBe(204);
     const { rows } = await pool.query('SELECT user_id FROM push_tokens');
     expect(rows).toEqual([{ user_id: b.user.id }]);
+    // Someone else's token stays; the owner can remove it.
+    await request(app).delete('/api/me/push-token').set({ Authorization: `Bearer ${a.token}` }).send({ token });
+    expect((await pool.query('SELECT count(*)::int AS n FROM push_tokens')).rows[0].n).toBe(1);
+    await request(app).delete('/api/me/push-token').set({ Authorization: `Bearer ${b.token}` }).send({ token });
+    expect((await pool.query('SELECT count(*)::int AS n FROM push_tokens')).rows[0].n).toBe(0);
   });
 
   test('recent opponents list humans with the head-to-head record', async () => {

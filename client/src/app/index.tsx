@@ -13,6 +13,8 @@ import { economy, type DailyState } from '@/api/economy';
 import { DailyBonusModal } from '@/components/DailyBonusModal';
 import { strings } from '@/strings/he';
 import { setWorld } from '@/worldTheme';
+import { refreshReminders } from '@/notifications';
+import { playSfx } from '@/sound/sound';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { colors, fonts } from '@/theme';
 
@@ -38,10 +40,13 @@ export default function Home() {
   }, []);
 
   const [daily, setDaily] = useState<DailyState | null>(null);
+  const [unclaimed, setUnclaimed] = useState(0);
   const [claiming, setClaiming] = useState(false);
   useFocusEffect(useCallback(() => {
     load();
     economy.getDaily().then(setDaily).catch(() => {});
+    api.achievements().then(r => setUnclaimed(r.unclaimed)).catch(() => {});
+    refreshReminders();
   }, [load]));
 
   const claimDaily = async () => {
@@ -49,6 +54,7 @@ export default function Home() {
     try {
       const r = await economy.claimDaily();
       setMe(r.user);
+      playSfx('coin');
     } catch {
       // already claimed or offline — just close
     } finally {
@@ -93,6 +99,10 @@ export default function Home() {
         </Pressable>
         <Text style={styles.logo}>{strings.appName}</Text>
         <View style={styles.topRight}>
+          <Pressable accessibilityLabel={strings.achievementsTitle} onPress={() => router.push('/achievements')} hitSlop={10}>
+            <Text style={styles.avatar}>🏅</Text>
+            {unclaimed > 0 ? <Text style={styles.dot}>{unclaimed}</Text> : null}
+          </Pressable>
           <Pressable accessibilityLabel={strings.leaderboard} onPress={() => router.push('/leaderboard')} hitSlop={10}>
             <Text style={styles.avatar}>🏆</Text>
           </Pressable>
@@ -132,7 +142,11 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
   logo: { fontFamily: fonts.black, fontSize: 24, color: colors.goldLight },
   avatar: { fontSize: 28 },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dot: {
+    position: 'absolute', top: -4, right: -8, minWidth: 18, height: 18, borderRadius: 9, overflow: 'hidden',
+    backgroundColor: colors.error, color: colors.white, fontFamily: fonts.black, fontSize: 11, textAlign: 'center', lineHeight: 18,
+  },
   map: { flex: 1 },
   actions: { paddingHorizontal: 16, gap: 10 },
   notice: { fontFamily: fonts.bold, color: colors.error, textAlign: 'center' },

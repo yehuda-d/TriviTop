@@ -46,3 +46,10 @@ export type DailyStatus = {
   rewards: Record<'fail' | 'pass' | 'perfect', Prize>; streakBonus: Record<string, Prize>;
 };
 export type ReportReason = 'wrong_answer' | 'unclear';
+
+export type Achievement = {
+  key: string; icon: string; title: string; desc: string; goal: number; diamonds: number;
+  progress: number; done: boolean; claimed: boolean;
+};
+export type AchievementsResponse = { achievements: Achievement[]; unclaimed: number };
+export type RecentOpponent = { id: number; nickname: string; avatar: string; wins: number; losses: number; reachable: boolean };

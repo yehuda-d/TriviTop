@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { playSfx } from '@/sound/sound';
 import { colors, fonts, goldGradient, radius } from '@/theme';
 
 type Props = {
@@ -22,7 +23,7 @@ export function GoldButton({ title, onPress, disabled = false, subtitle, variant
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => { playSfx('tap'); onPress(); }}
       style={({ pressed }) => [styles.wrap, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
     >
       {variant === 'gold' ? (

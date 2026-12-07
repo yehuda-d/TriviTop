@@ -19,6 +19,14 @@ router.post('/push-token', async (req, res) => {
   res.status(204).end();
 });
 
+// Notifications switched off on the device.
+router.delete('/push-token', async (req, res) => {
+  const { token } = req.body || {};
+  if (!isPushToken(token)) return res.status(400).json({ error: 'invalid_token' });
+  await pool.query('DELETE FROM push_tokens WHERE token = $1 AND user_id = $2', [token, req.user.id]);
+  res.status(204).end();
+});
+
 router.patch('/', async (req, res) => {
   const { nickname, avatar } = req.body || {};
   const updates = {};

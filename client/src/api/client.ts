@@ -2,7 +2,7 @@ import { strings } from '@/strings/he';
 import { fetchWithTimeout } from './http';
 import { clearToken, ensureGuest } from './session';
 import type {
-  AnswerResponse, DailyStatus, FinishResponse, FreeStatus, Leaderboard, LeaderboardPeriod, MoreQuestionsResponse, PathResponse, ReportReason, StartQuizBody, StartQuizResponse, Topic, User,
+  AchievementsResponse, AnswerResponse, DailyStatus, FinishResponse, FreeStatus, Leaderboard, LeaderboardPeriod, MoreQuestionsResponse, PathResponse, RecentOpponent, ReportReason, StartQuizBody, StartQuizResponse, Topic, User,
 } from './types';
 
 export class ApiError extends Error {
@@ -17,6 +17,7 @@ const USER_MESSAGES: Record<string, string> = {
   free_limit: strings.freeLimitReached,
   avatar_locked: strings.avatarLocked,
   daily_done: strings.dailyDone,
+  feedback_limit: strings.feedbackLimit,
 };
 
 type Opts = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
@@ -70,4 +71,11 @@ export const api = {
   finishQuiz: (sessionId: string) => request<FinishResponse>(`/api/quiz/${sessionId}/finish`, { method: 'POST' }),
   reportQuestion: (id: number, reason: ReportReason) =>
     request<void>(`/api/questions/${id}/report`, { method: 'POST', body: { reason } }),
+  achievements: () => request<AchievementsResponse>('/api/achievements'),
+  claimAchievement: (key: string) =>
+    request<{ diamonds: number; user: User }>(`/api/achievements/${encodeURIComponent(key)}/claim`, { method: 'POST' }),
+  sendFeedback: (body: { message: string; appVersion?: string; device?: string }) =>
+    request<void>('/api/feedback', { method: 'POST', body }),
+  savePushToken: (token: string) => request<void>('/api/me/push-token', { method: 'POST', body: { token } }),
+  duelRecent: () => request<{ opponents: RecentOpponent[] }>('/api/duel/recent'),
 };
