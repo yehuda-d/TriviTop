@@ -7,7 +7,7 @@ import { GoldButton } from '@/components/GoldButton';
 import { startFreeWithAd, startQuizAndGo } from '@/quiz/startQuiz';
 import { AdCancelledError, showInterstitial } from '@/ads/ads';
 import { quizStore } from '@/quiz/store';
-import { outcomeCue } from '@/sound/cues';
+import { outcomeCue, rewardCue } from '@/sound/cues';
 import { maybeAskForReview } from '@/review';
 import { askNotificationsOnce } from '@/notifications';
 import { shareView } from '@/share';
@@ -34,6 +34,9 @@ export default function ResultScreen() {
         : result.mode === 'free' ? !!result.newRecord
           : !result.failed && result.stars >= 1;
     if (won || result.mode !== 'free') outcomeCue(won);
+    // Prizes clink after the fanfare (free mode already clinked on each streak reward).
+    const prize = result.diamondsEarned + (result.daily?.coinsEarned ?? 0);
+    if (result.mode !== 'free' && prize > 0) rewardCue(won ? 1300 : 600);
     // A good moment to ask for a store rating (only after two weeks of play, see review.ts).
     if (won) maybeAskForReview();
     // After the first finished game the player knows the app: a fair moment to ask for notifications.

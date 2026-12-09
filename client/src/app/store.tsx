@@ -9,6 +9,7 @@ import { CoinsPanel } from '@/components/CoinsPanel';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { retryUntilVerified } from '@/economy/retry';
+import { rewardCue } from '@/sound/cues';
 import { buy, getStoreItems, recoverPurchases } from '@/store/iap';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
@@ -44,7 +45,10 @@ export default function Store() {
     try {
       const { user, granted } = await buy(productId);
       setMe(user);
-      if (granted) setMessage({ ok: true, text: strings.purchased });
+      if (granted) {
+        setMessage({ ok: true, text: strings.purchased });
+        rewardCue();
+      }
     } catch (e) {
       if (e instanceof ApiError) setMessage({ ok: false, text: e.userMessage });
     } finally {
@@ -58,6 +62,7 @@ export default function Store() {
     try {
       const rewardId = await showRewarded('diamonds');
       setMe((await retryUntilVerified(() => economy.rewardDiamonds(rewardId))).user);
+      rewardCue();
     } catch (e) {
       if (!(e instanceof AdCancelledError)) setMessage({ ok: false, text: e instanceof ApiError ? e.userMessage : strings.adFailed });
     } finally {

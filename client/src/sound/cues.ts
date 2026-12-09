@@ -24,3 +24,10 @@ export function outcomeCue(won: boolean) {
   playSfx(won ? 'win' : 'lose');
   buzz(won ? 'success' : 'error');
 }
+
+// Diamonds or coins landed: a coin clink with a happy buzz. `delayMs` lets it follow a win fanfare.
+export function rewardCue(delayMs = 0) {
+  const run = () => { playSfx('coin'); buzz('success'); };
+  if (delayMs > 0) setTimeout(run, delayMs);
+  else run();
+}
