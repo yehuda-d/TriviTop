@@ -9,6 +9,8 @@ import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Wheel } from '@/components/Wheel';
 import { retryUntilVerified } from '@/economy/retry';
+import { rewardCue } from '@/sound/cues';
+import { buzz, playSfx } from '@/sound/sound';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
 
@@ -51,6 +53,8 @@ export default function WheelScreen() {
 
   const onDone = useCallback(() => {
     setWon(pending);
+    if (pending?.type === 'diamonds' || pending?.type === 'coins') rewardCue();
+    else if (pending) { playSfx('achievement'); buzz('success'); }
     setBusy(false);
     setTarget(null);
     fetchState();

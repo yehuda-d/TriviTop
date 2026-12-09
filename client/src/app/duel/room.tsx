@@ -7,7 +7,7 @@ import { API_URL } from '@/api/http';
 import { GoldButton } from '@/components/GoldButton';
 import { TimeWarning } from '@/components/TimeWarning';
 import { maybeAskForReview } from '@/review';
-import { answerCue, outcomeCue, useCountdownCue, WARN_SECONDS } from '@/sound/cues';
+import { answerCue, outcomeCue, rewardCue, useCountdownCue, WARN_SECONDS } from '@/sound/cues';
 import type { DuelAction } from '@/duel/types';
 import { useDuel } from '@/duel/useDuel';
 import { strings } from '@/strings/he';
@@ -43,6 +43,7 @@ function Room({ action, topicName, notifyName }: { action: DuelAction; topicName
   useEffect(() => {
     if (!d.end) return;
     outcomeCue(d.end.outcome === 'win');
+    if (d.end.diamondsEarned + d.end.coinsEarned > 0) rewardCue(d.end.outcome === 'win' ? 1300 : 600);
     if (d.end.outcome === 'win') maybeAskForReview();
   }, [d.end]);
 
