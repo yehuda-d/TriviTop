@@ -28,7 +28,7 @@ function buildPathLevels(topics) {
 }
 
 async function seedPath(pool) {
-  const { rows: topics } = await pool.query('SELECT id, slug FROM topics WHERE is_active ORDER BY sort');
+  const { rows: topics } = await pool.query('SELECT id, slug FROM topics WHERE is_active AND NOT is_special ORDER BY sort');
   for (const l of buildPathLevels(topics)) {
     await pool.query(
       `INSERT INTO path_levels (world, idx, topic_id, difficulty_mix, is_reverse, is_boss)

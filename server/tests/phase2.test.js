@@ -42,7 +42,9 @@ test('getCounts covers every active non-flags topic and difficulty, counting act
   await seedQuestions('history', 2, 3);
   await pool.query("UPDATE questions SET is_active = false WHERE id = (SELECT min(id) FROM questions)");
   const counts = await getCounts(pool);
-  expect(counts).toHaveLength(19 * 3);
+  // 19 general topics (flags excluded) + 12 special topics, each needs its own question bank
+  expect(counts).toHaveLength((19 + 12) * 3);
+  expect(counts.some(c => c.slug === 'friends')).toBe(true);
   expect(counts.find(c => c.slug === 'history' && c.difficulty === 2).n).toBe(2);
   expect(counts.some(c => c.slug === 'flags')).toBe(false);
 });

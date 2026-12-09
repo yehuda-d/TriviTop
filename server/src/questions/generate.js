@@ -20,7 +20,7 @@ async function verifyBatch(provider, topicName, questions, log, label) {
 }
 
 async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log }) {
-  const { rows: [topic] } = await pool.query('SELECT id, name_he FROM topics WHERE slug = $1', [topicSlug]);
+  const { rows: [topic] } = await pool.query('SELECT id, COALESCE(prompt_name, name_he) AS name_he FROM topics WHERE slug = $1', [topicSlug]);
   if (!topic) throw new Error(`Unknown topic: ${topicSlug}`);
   const totals = { inserted: 0, skipped: 0, invalid: 0, rejected: 0 };
   for (let done = 0; done < count; done += batchSize) {

@@ -9,6 +9,7 @@ import { CoinsPanel } from '@/components/CoinsPanel';
 import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SpecialTopics } from '@/components/SpecialTopics';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 
@@ -19,6 +20,8 @@ export default function DuelMenu() {
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [topicId, setTopicId] = useState<number | null>(null);
+  const [topicName, setTopicName] = useState('');
+  const choose = (t: Topic) => { setTopicId(t.id); setTopicName(t.name); };
   const [reverse, setReverse] = useState(false);
 
   const fetchTopics = () => {
@@ -32,7 +35,6 @@ export default function DuelMenu() {
 
   const go = (action: 'find' | 'invite', opponent?: RecentOpponent) => {
     if (!topicId) return;
-    const topicName = topics?.find(t => t.id === topicId)?.name ?? '';
     router.push({
       pathname: '/duel/room',
       params: {
@@ -56,7 +58,7 @@ export default function DuelMenu() {
               key={t.id}
               accessibilityRole="button"
               accessibilityState={{ selected: t.id === topicId }}
-              onPress={() => setTopicId(t.id)}
+              onPress={() => choose(t)}
               style={[styles.topic, t.id === topicId && styles.selected]}
             >
               <Text style={styles.topicIcon}>{t.icon}</Text>
@@ -65,6 +67,7 @@ export default function DuelMenu() {
           ))}
         </View>
       )}
+      <SpecialTopics selectedId={topicId} onSelect={choose} aspectRatio={1.15} />
       <Pressable style={[styles.reverseRow, reverse && styles.selected]} onPress={() => setReverse(r => !r)} accessibilityRole="switch" accessibilityState={{ checked: reverse }}>
         <Text style={styles.reverseText}>{strings.duelReverseToggle}</Text>
         <Switch value={reverse} onValueChange={setReverse} trackColor={{ true: colors.goldDark, false: 'rgba(255,255,255,0.2)' }} thumbColor={colors.goldLight} />

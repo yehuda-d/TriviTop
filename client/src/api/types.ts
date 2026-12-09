@@ -3,6 +3,9 @@ export type User = {
   noAds?: boolean; freeHints?: number; linked?: boolean; coins?: number;
 };
 export type Topic = { id: number; slug: string; name: string; icon: string };
+// A special topic is played only after unlocking it; `ready` is false while its question bank is still being built.
+export type SpecialTopic = Topic & { unlocked: boolean; ready: boolean };
+export type SpecialTopicsResponse = { cost: number; topics: SpecialTopic[] };
 export type TopicRef = { slug: string; name: string; icon: string };
 export type PathLevel = {
   id: number; world: number; idx: number; topic: TopicRef | null;
