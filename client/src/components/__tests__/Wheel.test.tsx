@@ -14,6 +14,10 @@ test('includes full turns for the animation', () => {
   expect(angleFor(0, 7, 5)).toBeGreaterThanOrEqual(5 * 360 - 360);
 });
 
-test('coin prizes are labelled with the coin icon', () => {
-  expect(prizeLabel({ type: 'coins', amount: 20 })).toBe('🪙20');
+test('coin prizes show the amount with the coin icon', () => {
+  expect(prizeLabel({ type: 'coins', amount: 20 })).toEqual({ value: '20', icon: '🪙' });
+});
+
+test('double xp shows x2 with the lightning icon', () => {
+  expect(prizeLabel({ type: 'double_xp', minutes: 60 })).toEqual({ value: 'x2', icon: '⚡' });
 });

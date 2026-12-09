@@ -124,10 +124,10 @@ export default function Home() {
           disabled={starting}
         />
         <View style={styles.grid}>
-          <View style={styles.cell}><GoldButton variant="outline" title={`🎯 ${strings.freePlay}`} onPress={() => router.push('/free-play')} /></View>
-          <View style={styles.cell}><GoldButton variant="outline" title={`⚔️ ${strings.duel}`} onPress={() => router.push('/duel')} /></View>
-          <View style={styles.cell}><GoldButton variant="outline" title={`🎡 ${strings.wheel}`} onPress={() => router.push('/wheel')} /></View>
-          <View style={styles.cell}><GoldButton variant="outline" title={`🔄 ${strings.reverse}`} onPress={() => router.push({ pathname: '/free-play', params: { reverse: '1' } })} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" compact title={`🎯 ${strings.freePlay}`} onPress={() => router.push('/free-play')} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" compact title={`⚔️ ${strings.duel}`} onPress={() => router.push('/duel')} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" compact title={`🎡 ${strings.wheel}`} onPress={() => router.push('/wheel')} /></View>
+          <View style={styles.cell}><GoldButton variant="outline" compact title={`🔄 ${strings.reverse}`} onPress={() => router.push({ pathname: '/free-play', params: { reverse: '1' } })} /></View>
         </View>
         <GoldButton variant="outline" title={strings.dailyChallenge} onPress={() => router.push('/daily')} />
       </View>
