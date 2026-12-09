@@ -3,6 +3,7 @@ const { publicUser } = require('../auth');
 const { withTransaction } = require('../services/tx');
 const { applyCoins, InsufficientCoinsError } = require('../services/coins');
 const { applyDiamonds } = require('../services/diamonds');
+const { hasTopic, topicFor } = require('../services/topics');
 const { addPoints } = require('../services/points');
 const { pickQuestions, presentQuestions, NotEnoughQuestionsError } = require('../services/questions');
 const defaultBot = require('./bot');
@@ -84,8 +85,8 @@ class DuelManager {
 
   async checkStart(userId, { topicId, reverse }, settings) {
     if (!Number.isInteger(topicId)) throw new DuelError('invalid_request');
-    const { rows: [topic] } = await this.pool.query('SELECT id, name_he, icon FROM topics WHERE id = $1 AND is_active', [topicId]);
-    if (!topic) throw new DuelError('invalid_request');
+    const { topic, error } = await topicFor(this.pool, userId, topicId);
+    if (error) throw new DuelError(error);
     if (this.busy(userId)) throw new DuelError('already_in_duel');
     const user = await this.loadUser(userId);
     if (user.coins < settings.entry) throw new DuelError('insufficient_coins');
@@ -143,7 +144,7 @@ class DuelManager {
     const settings = await this.loadSettings();
     const { topic, reverse } = await this.checkStart(userId, opts, settings);
     const notify = opts.notify === undefined || opts.notify === null ? null : opts.notify;
-    if (notify !== null) await this.checkNotify(userId, notify);
+    if (notify !== null) await this.checkNotify(userId, notify, topic);
     if (this.busy(userId)) throw new DuelError('already_in_duel');
     const room = this.newRoom({ topic, reverse, settings });
     room.status = 'waiting';
@@ -160,8 +161,10 @@ class DuelManager {
   }
 
   // A push invite may go only to someone the player already dueled, and not too often.
-  async checkNotify(userId, toId) {
+  async checkNotify(userId, toId, topic) {
     if (!Number.isInteger(toId) || toId === userId) throw new DuelError('invalid_request');
+    // A special topic is played only by players who unlocked it, so there is no point inviting someone without it.
+    if (topic.is_special && !(await hasTopic(this.pool, toId, topic.id))) throw new DuelError('opponent_topic_locked');
     const { rows: [r] } = await this.pool.query(
       `SELECT
          EXISTS (SELECT 1 FROM duels WHERE status = 'finished'
@@ -193,6 +196,7 @@ class DuelManager {
     if (this.busy(userId)) throw new DuelError('already_in_duel');
     const user = await this.loadUser(userId);
     if (user.coins < room.settings.entry) throw new DuelError('insufficient_coins');
+    if (room.topic.is_special && !(await hasTopic(this.pool, userId, room.topic.id))) throw new DuelError('topic_locked');
     if (room.status !== 'waiting') throw new DuelError('invite_not_found');
     clearTimeout(room.expireTimer);
     this.codes.delete(room.code);

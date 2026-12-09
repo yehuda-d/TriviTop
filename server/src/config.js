@@ -82,6 +82,9 @@ const DEFAULTS = {
   },
   // Extra reward on these days of a streak of passed challenges (every 7th day pays the 7 bonus, every 3rd the 3 bonus).
   daily_streak_bonus: { 3: { diamonds: 10, coins: 20 }, 7: { diamonds: 30, coins: 50 } },
+  // Special topics: unlock price, and how many active questions a topic needs before it is offered.
+  special_topic_cost: 150,
+  special_topic_min_questions: 60,
 };
 
 const TTL_MS = 60 * 1000;

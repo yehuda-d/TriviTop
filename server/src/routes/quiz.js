@@ -2,6 +2,7 @@ const { Router } = require('express');
 const pool = require('../db');
 const { requireUser, publicUser } = require('../auth');
 const { getConfig } = require('../config');
+const { topicFor } = require('../services/topics');
 const { pickQuestions, presentQuestions, NotEnoughQuestionsError } = require('../services/questions');
 const { addPoints } = require('../services/points');
 const { applyDiamonds } = require('../services/diamonds');
@@ -81,8 +82,9 @@ async function resolveStart(req) {
   if (mode === 'free') {
     const difficulty = reverse ? 1 : req.body.difficulty;
     if (!isPosInt(topicId) || ![1, 2, 3].includes(difficulty)) return { error: [400, 'invalid_request'] };
-    const { rows } = await pool.query('SELECT id FROM topics WHERE id = $1 AND is_active', [topicId]);
-    if (!rows.length) return { error: [400, 'invalid_request'] };
+    const access = await topicFor(pool, req.user.id, topicId);
+    if (access.error === 'topic_locked') return { error: [403, 'topic_locked'] };
+    if (access.error) return { error: [400, access.error] };
     return {
       mode, pick: reverse ? await reversePick(topicId) : { topicId, difficultyMix: { [difficulty]: 100 } },
       fields: { level_id: null, topic_id: topicId, difficulty }, reverse,

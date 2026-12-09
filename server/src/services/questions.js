@@ -24,7 +24,7 @@ const ANSWER_KEY = "lower(btrim(q.correct_answer))";
 // With distinctAnswers, at most one question per answer and none whose answer is in excludeAnswers.
 async function takeFrom(client, { userId, topicId, difficulty, limit, exclude, excludeAnswers, distinctAnswers, maxTextLength }) {
   if (limit <= 0) return [];
-  const where = `q.is_active AND q.difficulty = $3 AND ($2::int IS NULL OR q.topic_id = $2) AND q.id <> ALL($4::int[])`
+  const where = `q.is_active AND q.difficulty = $3 AND (q.topic_id = $2 OR ($2::int IS NULL AND q.topic_id IN (SELECT id FROM topics WHERE NOT is_special))) AND q.id <> ALL($4::int[])`
     + (maxTextLength ? ` AND char_length(q.text) <= ${Number(maxTextLength)}` : '')
     + (distinctAnswers ? ` AND ${ANSWER_KEY} <> ALL($6::text[])` : '');
   const params = (lim, extraAnswers = []) => {

@@ -389,3 +389,11 @@
 - **Share.** Result screen shares an image of the result card.
 - **Crash reports.** Sentry for the app (`trivitop-app`, native and JS crashes, source maps uploaded during EAS builds) and the server (`trivitop-server`, only when `SENTRY_DSN` is set). No personal data (no IPs, headers or bodies).
 - **App Links.** `https://<server>/invite/CODE` opens the app directly; `/.well-known/assetlinks.json` lists the signing keys.
+
+## 19. Special topics (v7)
+
+- **What:** 12 fan/niche topics shown in their own "⭐ special topics" section of the topic pickers (free play and duels): Friends, Harry Potter, Marvel, Disney, World War II, Star Wars, Pokémon, The Simpsons, inventors & inventions, the World Cup, the Champions League, NBA. Rows live in `db/seeds/topics.sql` with `is_special = true`; `prompt_name` tells the question generator what an ambiguous name means.
+- **Access:** each topic is unlocked once, for good, for `special_topic_cost` diamonds (150) via `POST /api/topics/:id/unlock` (`user_topics`). Free play returns `403 topic_locked` for a locked topic. In duels both players need the topic: invite/find check the inviter, join checks the joiner (`topic_locked`), and a push invite to an opponent without it fails with `opponent_topic_locked`.
+- **Ready:** a topic is offered (and can be unlocked) only once it has `special_topic_min_questions` (60) active questions; until then the app shows it as "coming soon". The nightly fill job generates questions for special topics like any other (thinnest first).
+- **Kept apart:** `GET /api/topics` lists general topics only (older app versions would otherwise show special topics unlocked); the level path and mixed-topic games (daily challenge) never use special topics.
+- **Not doing:** Bagrut prep; user-requested topics.

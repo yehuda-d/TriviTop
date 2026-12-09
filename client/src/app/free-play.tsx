@@ -8,6 +8,7 @@ import { AdCancelledError } from '@/ads/ads';
 import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SpecialTopics } from '@/components/SpecialTopics';
 import { startFreeWithAd, startQuizAndGo } from '@/quiz/startQuiz';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
@@ -81,6 +82,7 @@ export default function FreePlay() {
           ))}
         </View>
       )}
+      <SpecialTopics selectedId={topicId} onSelect={t => setTopicId(t.id)} bests={bests} />
       {reverse ? <Text style={styles.games}>{strings.reverseEasyNote}</Text> : (
         <>
           <Text style={styles.section}>{strings.chooseDifficulty}</Text>

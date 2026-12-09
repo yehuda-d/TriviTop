@@ -2,7 +2,7 @@ import { strings } from '@/strings/he';
 import { fetchWithTimeout } from './http';
 import { clearToken, ensureGuest } from './session';
 import type {
-  AchievementsResponse, AnswerResponse, DailyStatus, FinishResponse, FreeStatus, Leaderboard, LeaderboardPeriod, MoreQuestionsResponse, PathResponse, RecentOpponent, ReportReason, StartQuizBody, StartQuizResponse, Topic, User,
+  AchievementsResponse, AnswerResponse, DailyStatus, FinishResponse, FreeStatus, Leaderboard, LeaderboardPeriod, MoreQuestionsResponse, PathResponse, RecentOpponent, ReportReason, SpecialTopic, SpecialTopicsResponse, StartQuizBody, StartQuizResponse, Topic, User,
 } from './types';
 
 export class ApiError extends Error {
@@ -18,6 +18,7 @@ const USER_MESSAGES: Record<string, string> = {
   avatar_locked: strings.avatarLocked,
   daily_done: strings.dailyDone,
   feedback_limit: strings.feedbackLimit,
+  topic_locked: strings.topicLocked,
 };
 
 type Opts = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
@@ -60,6 +61,8 @@ export const api = {
   updateMe: (body: { nickname?: string; avatar?: string }) => request<User>('/api/me', { method: 'PATCH', body }),
   deleteMe: () => request<void>('/api/me', { method: 'DELETE' }),
   getTopics: () => request<Topic[]>('/api/topics'),
+  specialTopics: () => request<SpecialTopicsResponse>('/api/topics/special'),
+  unlockTopic: (id: number) => request<{ topic: SpecialTopic; user: User }>(`/api/topics/${id}/unlock`, { method: 'POST' }),
   getPath: () => request<PathResponse>('/api/path'),
   startQuiz: (body: StartQuizBody) => request<StartQuizResponse>('/api/quiz/start', { method: 'POST', body }),
   answer: (sessionId: string, questionId: number, answer: string | null) =>
