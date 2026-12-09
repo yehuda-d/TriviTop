@@ -1,11 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { GoldButton } from '@/components/GoldButton';
 import { startFreeWithAd, startQuizAndGo } from '@/quiz/startQuiz';
 import { AdCancelledError, showInterstitial } from '@/ads/ads';
 import { quizStore } from '@/quiz/store';
+import { outcomeCue } from '@/sound/cues';
+import { maybeAskForReview } from '@/review';
+import { askNotificationsOnce } from '@/notifications';
+import { shareView } from '@/share';
+import { useWorldGradient } from '@/worldTheme';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
 
@@ -17,10 +23,21 @@ export default function ResultScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [needAd, setNeedAd] = useState(false);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
+  const gradient = useWorldGradient();
 
   useEffect(() => {
     if (!result) { router.replace('/'); return; }
     Animated.stagger(250, scales.map(v => Animated.spring(v, { toValue: 1, useNativeDriver: true, friction: 4 }))).start();
+    const won = result.mode === 'master' ? !!result.masterPassed
+      : result.mode === 'daily' ? result.daily?.tier !== 'fail'
+        : result.mode === 'free' ? !!result.newRecord
+          : !result.failed && result.stars >= 1;
+    if (won || result.mode !== 'free') outcomeCue(won);
+    // A good moment to ask for a store rating (only after two weeks of play, see review.ts).
+    if (won) maybeAskForReview();
+    // After the first finished game the player knows the app: a fair moment to ask for notifications.
+    else askNotificationsOnce();
   }, [result, scales]);
 
   if (!entry || !result) return null;
@@ -66,8 +83,12 @@ export default function ResultScreen() {
     }
   };
 
+  const shareText = `${headline ?? ''} ${result.correct}/${result.total}`.trim();
+
   return (
     <View style={styles.screen}>
+      <View ref={cardRef} collapsable={false} style={styles.card}>
+      <LinearGradient colors={gradient} style={StyleSheet.absoluteFill} />
       {headline ? <Text style={styles.headline}>{headline}</Text> : null}
       {endless ? (
         <>
@@ -88,8 +109,11 @@ export default function ResultScreen() {
       {daily && daily.coinsEarned > 0 ? <Text style={styles.reward}>{strings.coinsEarned(daily.coinsEarned)}</Text> : null}
       {daily?.bonus ? <Text style={styles.xp}>{strings.dailyBonusWon(daily.bonus.diamonds, daily.bonus.coins)}</Text> : null}
       <Text style={styles.xp}>{strings.points(result.xpEarned)}</Text>
+      <Text style={styles.brand}>{`👑 ${strings.appName}`}</Text>
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.buttons}>
+        <GoldButton variant="outline" title={strings.shareResult} onPress={() => shareView(cardRef, shareText)} />
         <GoldButton
           title={strings.toHome}
           onPress={async () => { if (result.interstitial) await showInterstitial(); router.replace('/'); }}
@@ -104,6 +128,8 @@ export default function ResultScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
+  card: { alignSelf: 'stretch', alignItems: 'center', gap: 12, paddingVertical: 20, paddingHorizontal: 12, borderRadius: 24, overflow: 'hidden' },
+  brand: { fontFamily: fonts.black, fontSize: 16, color: colors.goldBorder, marginTop: 4 },
   stars: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   star: { fontSize: 64, color: colors.goldBorder, textShadowColor: colors.goldDark, textShadowRadius: 18 },
   starEmpty: { color: 'rgba(255,255,255,0.15)', textShadowRadius: 0 },

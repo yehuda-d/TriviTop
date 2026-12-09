@@ -13,7 +13,7 @@ export type DuelReveal = {
 };
 export type DuelEnd = {
   outcome: 'win' | 'lose' | 'draw'; reason: string; scores: { you: number; opponent: number };
-  coinsEarned: number; diamondsEarned: number; pointsEarned: number; user: User | null;
+  coinsEarned: number; diamondsEarned: number; pointsEarned: number; user: User | null; opponentId?: number | null;
 };
 export type DuelState = {
   duelId: string; status: 'waiting' | 'starting' | 'playing'; code: string | null; topic: DuelTopic; reverse: boolean;
@@ -22,5 +22,5 @@ export type DuelState = {
 };
 export type DuelAction =
   | { action: 'find'; topicId: number; reverse: boolean }
-  | { action: 'invite'; topicId: number; reverse: boolean }
+  | { action: 'invite'; topicId: number; reverse: boolean; notify?: number }
   | { action: 'join'; code: string };

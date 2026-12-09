@@ -6,6 +6,7 @@ const { applyDiamonds } = require('../services/diamonds');
 const { addPoints } = require('../services/points');
 const { pickQuestions, presentQuestions, NotEnoughQuestionsError } = require('../services/questions');
 const defaultBot = require('./bot');
+const { sendPush } = require('../services/push');
 
 class DuelError extends Error {
   constructor(code) { super(code); this.name = 'DuelError'; this.code = code; }
@@ -29,8 +30,9 @@ function questionPoints(correct, elapsedMs, questionMs, isLast) {
  * 'active' until finished, so a restart can refund it (refundActiveDuels).
  */
 class DuelManager {
-  constructor({ pool, loadSettings, bot = defaultBot, rand = Math.random, log = console }) {
+  constructor({ pool, loadSettings, bot = defaultBot, rand = Math.random, log = console, push = sendPush }) {
     this.pool = pool;
+    this.push = push;
     this.loadSettings = loadSettings;
     this.bot = bot;
     this.rand = rand;
@@ -140,6 +142,8 @@ class DuelManager {
   async invite(userId, opts) {
     const settings = await this.loadSettings();
     const { topic, reverse } = await this.checkStart(userId, opts, settings);
+    const notify = opts.notify === undefined || opts.notify === null ? null : opts.notify;
+    if (notify !== null) await this.checkNotify(userId, notify);
     if (this.busy(userId)) throw new DuelError('already_in_duel');
     const room = this.newRoom({ topic, reverse, settings });
     room.status = 'waiting';
@@ -148,7 +152,38 @@ class DuelManager {
     this.codes.set(room.code, room.id);
     this.player(userId).roomId = room.id;
     room.expireTimer = setTimeout(() => this.cancelRoom(room, 'invite_expired'), settings.inviteMs);
-    return { code: room.code, topic: { id: topic.id, name: topic.name_he, icon: topic.icon }, reverse, expiresInMs: settings.inviteMs };
+    const notified = notify !== null ? await this.sendInvitePush(userId, notify, room) : undefined;
+    return {
+      code: room.code, topic: { id: topic.id, name: topic.name_he, icon: topic.icon }, reverse, expiresInMs: settings.inviteMs,
+      ...(notified === undefined ? {} : { notified }),
+    };
+  }
+
+  // A push invite may go only to someone the player already dueled, and not too often.
+  async checkNotify(userId, toId) {
+    if (!Number.isInteger(toId) || toId === userId) throw new DuelError('invalid_request');
+    const { rows: [r] } = await this.pool.query(
+      `SELECT
+         EXISTS (SELECT 1 FROM duels WHERE status = 'finished'
+                 AND ((player_a = $1 AND player_b = $2) OR (player_a = $2 AND player_b = $1))) AS met,
+         (SELECT count(*) FROM duel_pushes WHERE from_user = $1 AND created_at > now() - interval '1 hour')::int AS sent_hour,
+         (SELECT count(*) FROM duel_pushes WHERE from_user = $1 AND to_user = $2 AND created_at > now() - interval '2 minutes')::int AS sent_pair,
+         (SELECT count(*) FROM duel_pushes WHERE to_user = $2 AND created_at > now() - interval '1 hour')::int AS got_hour`,
+      [userId, toId]);
+    if (!r.met) throw new DuelError('not_an_opponent');
+    if (r.sent_hour >= 20 || r.sent_pair >= 1 || r.got_hour >= 10) throw new DuelError('notify_limit');
+  }
+
+  async sendInvitePush(userId, toId, room) {
+    await this.pool.query('INSERT INTO duel_pushes (from_user, to_user) VALUES ($1, $2)', [userId, toId]);
+    const from = await this.loadUser(userId);
+    const sent = await this.push(toId, {
+      title: '⚔️ הזמנה לדו-קרב',
+      body: `${from.nickname} מזמין/ה אותך לדו-קרב ב${room.topic.name_he} ${room.topic.icon || ''}`.trim(),
+      data: { url: `trivitop://invite/${room.code}` },
+      channelId: 'duels',
+    });
+    return sent > 0;
   }
 
   async join(userId, { code }) {
@@ -396,6 +431,7 @@ class DuelManager {
             await applyCoins(client, pl.userId, r.coins, 'duel_refund', room.id);
           }
           await addPoints(client, pl.userId, r.points);
+          await client.query('UPDATE users SET correct_answers = correct_answers + $2 WHERE id = $1', [pl.userId, correctCount(slot)]);
           results.set(slot, r);
         }
         const winner = winnerSlot === null ? null : room.players[winnerSlot].userId || null;
@@ -412,7 +448,10 @@ class DuelManager {
     room.players.forEach((pl, slot) => {
       if (pl.bot) return;
       const r = results.get(slot) || { coins: 0, diamonds: 0, points: 0 };
+      const opp = room.players[1 - slot];
       this.player(pl.userId).send('duel:end', {
+        // A human opponent can be invited again (push); bots cannot.
+        opponentId: opp && !opp.bot ? opp.userId : null,
         outcome: winnerSlot === null ? 'draw' : winnerSlot === slot ? 'win' : 'lose',
         reason: forfeitSlot === slot ? 'you_left' : reason,
         scores: { you: room.scores[slot], opponent: room.scores[1 - slot] },

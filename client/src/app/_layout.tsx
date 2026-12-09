@@ -1,4 +1,5 @@
 import { Heebo_400Regular, Heebo_700Bold, Heebo_900Black, useFonts } from '@expo-google-fonts/heebo';
+import * as Sentry from '@sentry/react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -8,8 +9,24 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { colors } from '@/theme';
 import { useWorldGradient } from '@/worldTheme';
 import { recoverPurchases } from '@/store/iap';
+import { setupNotifications } from '@/notifications';
+import { markFirstSeen } from '@/review';
+import { startAudio } from '@/sound/sound';
 
 SplashScreen.preventAutoHideAsync();
+
+// Crash reports (including native crashes on startup), traces and logs. Off when no DSN is set.
+const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
+Sentry.init({
+  dsn: SENTRY_DSN,
+  enabled: !!SENTRY_DSN,
+  environment: __DEV__ ? 'development' : 'production',
+  // Players are anonymous: no IP address or other personal data.
+  sendDefaultPii: false,
+  // Every trace while developing, a sample of real players.
+  tracesSampleRate: __DEV__ ? 1.0 : 0.1,
+  enableLogs: true,
+});
 
 // The navigator paints its own background; make it transparent so the gradient shows through.
 const theme = {
@@ -17,7 +34,7 @@ const theme = {
   colors: { ...DarkTheme.colors, background: 'transparent', card: colors.bgTop, primary: colors.goldDark, text: colors.goldLight },
 };
 
-export default function RootLayout() {
+function RootLayout() {
   const [loaded] = useFonts({ Heebo_400Regular, Heebo_700Bold, Heebo_900Black });
   const gradient = useWorldGradient();
 
@@ -29,6 +46,9 @@ export default function RootLayout() {
     if (Platform.OS === 'web') document.documentElement.dir = 'rtl';
     // Recover unfinished purchases / restore "no ads"; harmless if the store is unavailable.
     recoverPurchases().catch(() => {});
+    startAudio();
+    setupNotifications();
+    markFirstSeen();
   }, []);
 
   if (!loaded) return null;
@@ -49,3 +69,5 @@ const styles = StyleSheet.create({
   // expo-localization forcesRTL build setting may not apply. Web uses <html dir="rtl"> instead.
   root: { flex: 1, backgroundColor: colors.bgBottom, ...(Platform.OS === 'web' ? null : { direction: 'rtl' as const }) },
 });
+
+export default Sentry.wrap(RootLayout);

@@ -6,8 +6,12 @@ import { colors } from '@/theme';
 
 // Rotation (degrees, clockwise) that brings the centre of segment `index` under the top pointer.
 // Segment i spans [i*seg, (i+1)*seg] clockwise from 12 o'clock.
-export const prizeLabel = (p: WheelPrize) =>
-  p.type === 'diamonds' ? `💎${p.amount}` : p.type === 'coins' ? `🪙${p.amount}` : p.type === 'hint' ? '💡' : '⚡x2';
+// Each slice shows the number on top and its icon underneath.
+export const prizeLabel = (p: WheelPrize): { value: string; icon: string } =>
+  p.type === 'diamonds' ? { value: `${p.amount}`, icon: '💎' }
+  : p.type === 'coins' ? { value: `${p.amount}`, icon: '🪙' }
+  : p.type === 'hint' ? { value: `${p.amount ?? 1}`, icon: '💡' }
+  : { value: 'x2', icon: '⚡' };
 
 export function angleFor(index: number, count: number, turns = 5): number {
   const seg = 360 / count;
@@ -49,15 +53,18 @@ export function Wheel({ prizes, targetIndex, size = 300, onDone }: Props) {
         <Svg width={size} height={size}>
           {prizes.map((p, i) => {
             const mid = ((i + 0.5) * 360) / n;
+            const label = prizeLabel(p);
             return (
               <G key={i}>
                 <Path d={slicePath(i, n, r)} fill={i % 2 ? colors.nodeDone : colors.navy} stroke={colors.goldBorder} strokeWidth={2} />
-                <SvgText
-                  x={r} y={r * 0.32} fill={colors.goldLight} fontSize={18} fontWeight="bold" textAnchor="middle"
-                  transform={`rotate(${mid} ${r} ${r})`}
-                >
-                  {prizeLabel(p)}
-                </SvgText>
+                <G transform={`rotate(${mid} ${r} ${r})`}>
+                  <SvgText x={r} y={r * 0.25} fill={colors.goldLight} fontSize={18} fontWeight="bold" textAnchor="middle">
+                    {label.value}
+                  </SvgText>
+                  <SvgText x={r} y={r * 0.25 + 22} fontSize={18} textAnchor="middle">
+                    {label.icon}
+                  </SvgText>
+                </G>
               </G>
             );
           })}

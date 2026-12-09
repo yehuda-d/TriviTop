@@ -1,9 +1,13 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '@/api/http';
 import { GoldButton } from '@/components/GoldButton';
+import { TimeWarning } from '@/components/TimeWarning';
+import { maybeAskForReview } from '@/review';
+import { answerCue, outcomeCue, useCountdownCue, WARN_SECONDS } from '@/sound/cues';
 import type { DuelAction } from '@/duel/types';
 import { useDuel } from '@/duel/useDuel';
 import { strings } from '@/strings/he';
@@ -12,20 +16,35 @@ import { colors, fonts, radius } from '@/theme';
 const errorText = (reason: string | null) => (reason && strings.duelErrors[reason]) || strings.errorGeneric;
 
 export default function DuelRoom() {
-  const p = useLocalSearchParams<{ action: string; topicId?: string; reverse?: string; code?: string; topicName?: string; t?: string }>();
+  const p = useLocalSearchParams<{
+    action: string; topicId?: string; reverse?: string; code?: string; topicName?: string; t?: string; notify?: string; notifyName?: string;
+  }>();
   const action: DuelAction = p.action === 'join'
     ? { action: 'join', code: String(p.code || '') }
-    : { action: p.action === 'invite' ? 'invite' : 'find', topicId: Number(p.topicId), reverse: p.reverse === '1' };
+    : p.action === 'invite'
+      ? { action: 'invite', topicId: Number(p.topicId), reverse: p.reverse === '1', ...(p.notify ? { notify: Number(p.notify) } : {}) }
+      : { action: 'find', topicId: Number(p.topicId), reverse: p.reverse === '1' };
   // A new key per visit, so "rematch" (router.replace with the same params) starts a fresh duel.
-  return <Room key={p.t ?? 'first'} action={action} topicName={p.topicName ?? ''} />;
+  return <Room key={p.t ?? 'first'} action={action} topicName={p.topicName ?? ''} notifyName={p.notifyName ?? ''} />;
 }
 
-function Room({ action, topicName }: { action: DuelAction; topicName: string }) {
+function Room({ action, topicName, notifyName }: { action: DuelAction; topicName: string; notifyName: string }) {
   const insets = useSafeAreaInsets();
   const d = useDuel(action);
   // Opened from an invite link on a cold start, the room is the only screen, so back() does nothing.
   const leave = () => (action.action === 'join' || !router.canGoBack() ? router.replace('/') : router.back());
   const pad = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 };
+  const revealNow = d.reveal && d.question && d.reveal.index === d.question.index ? d.reveal : null;
+  const ticking = d.phase === 'question' && !revealNow && d.myAnswer === null;
+  useCountdownCue(d.secondsLeft, ticking);
+  useEffect(() => {
+    if (revealNow) answerCue(d.myAnswer === null ? null : d.myAnswer === revealNow.correctAnswer);
+  }, [revealNow?.index]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!d.end) return;
+    outcomeCue(d.end.outcome === 'win');
+    if (d.end.outcome === 'win') maybeAskForReview();
+  }, [d.end]);
 
   if (d.phase === 'connecting' || d.phase === 'searching') {
     return (
@@ -44,6 +63,9 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
         <Text style={styles.big}>{`${d.invite.topic.icon} ${d.invite.topic.name}`}</Text>
         <Text style={styles.text}>{strings.waitingFriend}</Text>
         <ActivityIndicator color={colors.goldBorder} />
+        {d.invite.notified !== undefined ? (
+          <Text style={styles.text}>{d.invite.notified ? strings.pushSent(notifyName) : strings.pushNotSent(notifyName)}</Text>
+        ) : null}
         <Text style={styles.code}>{strings.inviteCode(d.invite.code)}</Text>
         <GoldButton title={strings.shareInvite} onPress={() => Share.share({ message: strings.inviteMessage(url, d.invite!.topic.name) })} />
         <Text style={styles.note}>{strings.inviteNote}</Text>
@@ -76,6 +98,15 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
               params: { action: 'find', topicId: String(action.topicId), reverse: action.reverse ? '1' : '0', topicName, t: String(Date.now()) },
             })} />
           ) : null}
+          {e.opponentId && d.start ? (
+            <GoldButton variant="outline" title={strings.inviteAgain} onPress={() => router.replace({
+              pathname: '/duel/room',
+              params: {
+                action: 'invite', topicId: String(d.start!.topic.id), reverse: d.start!.reverse ? '1' : '0', topicName: d.start!.topic.name,
+                notify: String(e.opponentId), notifyName: d.start!.opponent.nickname, t: String(Date.now()),
+              },
+            })} />
+          ) : null}
           <GoldButton variant="outline" title={action.action === 'join' ? strings.toHome : strings.back} onPress={leave} />
         </View>
       </View>
@@ -95,6 +126,7 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
   const img = q?.question.imageUrl;
 
   return (
+    <View style={styles.root}>
     <ScrollView contentContainerStyle={[styles.screen, pad]}>
       <View style={styles.players}>
         <Player name={s?.you.nickname} avatar={s?.you.avatar} score={d.scores.you} gain={rev?.you.points} />
@@ -136,6 +168,8 @@ function Room({ action, topicName }: { action: DuelAction; topicName: string }) 
         </>
       )}
     </ScrollView>
+    <TimeWarning active={ticking && d.secondsLeft <= WARN_SECONDS} />
+    </View>
   );
 }
 
@@ -151,6 +185,7 @@ function Player({ name, avatar, score, gain, mark }: { name?: string; avatar?: s
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   screen: { flexGrow: 1, paddingHorizontal: 18, gap: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 24 },
   big: { fontFamily: fonts.black, fontSize: 22, color: colors.goldLight, textAlign: 'center' },

@@ -2,12 +2,29 @@ const { Router } = require('express');
 const pool = require('../db');
 const { AVATARS, publicUser, requireUser } = require('../auth');
 const { avatarUnlocked } = require('../avatars');
+const { isPushToken, saveToken } = require('../services/push');
 
 const router = Router();
 router.use(requireUser);
 
 router.get('/', (req, res) => {
   res.json(publicUser(req.user));
+});
+
+// The device's Expo push token (duel invites from past opponents).
+router.post('/push-token', async (req, res) => {
+  const { token } = req.body || {};
+  if (!isPushToken(token)) return res.status(400).json({ error: 'invalid_token' });
+  await saveToken(req.user.id, token);
+  res.status(204).end();
+});
+
+// Notifications switched off on the device.
+router.delete('/push-token', async (req, res) => {
+  const { token } = req.body || {};
+  if (!isPushToken(token)) return res.status(400).json({ error: 'invalid_token' });
+  await pool.query('DELETE FROM push_tokens WHERE token = $1 AND user_id = $2', [token, req.user.id]);
+  res.status(204).end();
 });
 
 router.patch('/', async (req, res) => {

@@ -13,7 +13,7 @@ export function useDuel(action: DuelAction) {
   const phaseRef = useRef<DuelPhase>('connecting');
   const setPhase = (p: DuelPhase) => { phaseRef.current = p; setPhaseRaw(p); };
   const [start, setStart] = useState<DuelStart | null>(null);
-  const [invite, setInvite] = useState<{ code: string; topic: DuelTopic } | null>(null);
+  const [invite, setInvite] = useState<{ code: string; topic: DuelTopic; notified?: boolean } | null>(null);
   const [question, setQuestion] = useState<DuelQuestion | null>(null);
   const [myAnswer, setMyAnswer] = useState<string | null>(null);
   const [opponentAnswered, setOpponentAnswered] = useState(false);
@@ -66,10 +66,13 @@ export function useDuel(action: DuelAction) {
         if (r.error) { setReason(r.error); setPhase('error'); }
         return;
       }
-      const r = await emitAck<{ code?: string; topic?: DuelTopic; matched?: boolean }>(
-        s, action.action === 'find' ? 'duel:find' : 'duel:invite', { topicId: action.topicId, reverse: action.reverse });
+      const r = await emitAck<{ code?: string; topic?: DuelTopic; matched?: boolean; notified?: boolean }>(
+        s, action.action === 'find' ? 'duel:find' : 'duel:invite', {
+          topicId: action.topicId, reverse: action.reverse,
+          ...(action.action === 'invite' && action.notify ? { notify: action.notify } : {}),
+        });
       if (r.error) { setReason(r.error); setPhase('error'); return; }
-      if (action.action === 'invite' && r.code && r.topic) { setInvite({ code: r.code, topic: r.topic }); setPhase('waiting'); }
+      if (action.action === 'invite' && r.code && r.topic) { setInvite({ code: r.code, topic: r.topic, notified: r.notified }); setPhase('waiting'); }
       else if (phaseRef.current === 'connecting') setPhase('searching');
     })();
 

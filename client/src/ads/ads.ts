@@ -1,5 +1,6 @@
 import { AdEventType, InterstitialAd, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import { economy, type AdPurpose } from '@/api/economy';
+import { withMusicPaused } from '@/sound/sound';
 import { AdCancelledError } from './errors';
 
 export { AdCancelledError };
@@ -14,7 +15,7 @@ export async function showRewarded(purpose: AdPurpose, ref?: string): Promise<st
   const { rewardId, granted } = await economy.adIntent(purpose, ref);
   if (granted) return rewardId; // no-ads purchase: instant reward
 
-  await new Promise<void>((resolve, reject) => {
+  await withMusicPaused(() => new Promise<void>((resolve, reject) => {
     const ad = RewardedAd.createForAdRequest(REWARDED_ID, {
       serverSideVerificationOptions: { customData: rewardId },
     });
@@ -24,7 +25,7 @@ export async function showRewarded(purpose: AdPurpose, ref?: string): Promise<st
     ad.addAdEventListener(AdEventType.CLOSED, () => (earned ? resolve() : reject(new AdCancelledError())));
     ad.addAdEventListener(AdEventType.ERROR, () => reject(new AdCancelledError()));
     ad.load();
-  });
+  }));
 
   if (TRUST_CLIENT) await economy.devGrant(rewardId).catch(() => {});
   return rewardId;
@@ -33,14 +34,14 @@ export async function showRewarded(purpose: AdPurpose, ref?: string): Promise<st
 // Never throws: a failed interstitial just means no ad this time.
 export async function showInterstitial(): Promise<void> {
   try {
-    await new Promise<void>((resolve) => {
+    await withMusicPaused(() => new Promise<void>((resolve) => {
       const ad = InterstitialAd.createForAdRequest(INTERSTITIAL_ID);
       ad.addAdEventListener(AdEventType.LOADED, () => { ad.show().catch(() => resolve()); });
       ad.addAdEventListener(AdEventType.CLOSED, () => resolve());
       ad.addAdEventListener(AdEventType.ERROR, () => resolve());
       ad.load();
       setTimeout(resolve, 8000); // don't block navigation if the ad never loads
-    });
+    }));
   } catch {
     // ignore
   }

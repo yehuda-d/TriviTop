@@ -8,7 +8,7 @@ app.use(express.json());
 app.use((req, res, next) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-  res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 });
@@ -22,6 +22,7 @@ app.get('/health', async (req, res) => {
   }
 });
 
+app.use('/', require('./routes/assetlinks'));
 app.use('/invite', require('./routes/invite'));
 app.use('/', require('./routes/legal'));
 app.use('/api/auth', require('./routes/auth'));
@@ -40,6 +41,12 @@ app.use('/api/images', require('./routes/images'));
 app.use('/api/questions', require('./routes/questions'));
 app.use('/api/leaderboard', require('./routes/leaderboard'));
 app.use('/api/coins', require('./routes/coins'));
+app.use('/api/achievements', require('./routes/achievements'));
+app.use('/api/duel', require('./routes/duel'));
+app.use('/api/feedback', require('./routes/feedback'));
+
+// Unexpected errors go to Sentry (when configured), then to the handler below.
+if (process.env.SENTRY_DSN) require('@sentry/node').setupExpressErrorHandler(app);
 
 // Unexpected errors: log them (Render logs) and answer JSON instead of Express's HTML page.
 // eslint-disable-next-line no-unused-vars

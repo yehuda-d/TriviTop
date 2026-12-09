@@ -16,6 +16,8 @@ import { clearToken } from '@/api/session';
 import { API_URL } from '@/api/http';
 import { linkGoogleAccount } from '@/auth/googleFlow';
 import { GoogleConflictModal } from '@/components/GoogleConflictModal';
+import { FeedbackModal } from '@/components/FeedbackModal';
+import { SettingsPanel } from '@/components/SettingsPanel';
 import { colors, fonts, radius } from '@/theme';
 
 export default function Profile() {
@@ -27,6 +29,7 @@ export default function Profile() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<OtherProfile | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const conflictResolver = useRef<((k: 'current' | 'other' | 'cancel') => void) | null>(null);
 
   const signInGoogle = async () => {
@@ -145,6 +148,8 @@ export default function Profile() {
           <GoldButton variant="outline" title={strings.googleSignIn} onPress={signInGoogle} />
         </>
       )}
+      <SettingsPanel />
+      <GoldButton variant="outline" title={strings.feedbackButton} onPress={() => setFeedbackOpen(true)} />
       <View style={styles.footer}>
         <Pressable onPress={() => Linking.openURL(`${API_URL}/privacy`)}>
           <Text style={styles.footerLink}>{strings.privacyPolicy}</Text>
@@ -154,6 +159,7 @@ export default function Profile() {
         </Pressable>
       </View>
       <GoogleConflictModal current={me} other={conflict} onChoose={onConflictChoice} />
+      <FeedbackModal visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </ScrollView>
   );
 }

@@ -12,6 +12,9 @@ import { AdCancelledError , showRewarded } from '@/ads/ads';
 import { HelperBar } from '@/components/HelperBar';
 import { usePaywall } from '@/economy/usePaywall';
 import { FailedModal } from '@/components/FailedModal';
+import { TimeWarning } from '@/components/TimeWarning';
+import { answerCue, useCountdownCue, WARN_SECONDS } from '@/sound/cues';
+import { playSfx } from '@/sound/sound';
 import { retryUntilVerified } from '@/economy/retry';
 import { useQuiz } from '@/quiz/useQuiz';
 import { strings } from '@/strings/he';
@@ -74,6 +77,13 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   };
   const [reported, setReported] = useState<number | null>(null);
   const { question, state, feedback, selected } = quiz;
+  const ticking = state === 'answering';
+  useCountdownCue(quiz.secondsLeft, ticking);
+  useEffect(() => {
+    if (!feedback) return;
+    answerCue(feedback.correct ? true : selected === null ? null : false);
+    if ((feedback.reward?.diamonds ?? 0) > 0) setTimeout(() => playSfx('coin'), 350);
+  }, [feedback]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (quiz.state === 'done' && quiz.result) {
@@ -119,6 +129,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
     : null;
 
   return (
+    <View style={styles.root}>
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.header}>
         {quiz.endless ? (
@@ -219,10 +230,13 @@ function Quiz({ start }: { start: StartQuizResponse }) {
         <GoldButton variant="outline" title={strings.endGame} onPress={quiz.endGame} />
       ) : null}
     </ScrollView>
+    <TimeWarning active={ticking && quiz.secondsLeft <= WARN_SECONDS} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   screen: { flexGrow: 1, paddingHorizontal: 18, gap: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hearts: { fontSize: 16, letterSpacing: 2 },

@@ -216,6 +216,7 @@ router.post('/:id/answer', async (req, res) => {
     }
     if (session.failed) return { status: 400, body: { error: 'session_failed' } };
     const correct = answer !== null && answer === q.correct_answer;
+    if (correct) await client.query('UPDATE users SET correct_answers = correct_answers + 1 WHERE id = $1', [req.user.id]);
     if (session.mode === 'free') return answerEndless(client, session, questionId, answer, correct, q, cfg);
     const lives = correct ? session.lives : Math.max(0, session.lives - 1);
     const failed = lives === 0;
@@ -431,7 +432,9 @@ async function finishDaily(client, userId, session, correct, total, cfg) {
   if (tier !== 'fail') {
     streak = await currentChallengeStreak(client, userId) + 1;
     bonus = streak % 7 === 0 ? cfg.daily_streak_bonus[7] : streak % 3 === 0 ? cfg.daily_streak_bonus[3] : null;
-    await client.query(`UPDATE users SET challenge_streak = $2, last_challenge_pass = ${TODAY_IL} WHERE id = $1`, [userId, streak]);
+    await client.query(
+      `UPDATE users SET challenge_streak = $2, best_challenge_streak = GREATEST(best_challenge_streak, $2), last_challenge_pass = ${TODAY_IL}
+       WHERE id = $1`, [userId, streak]);
   } else {
     await client.query('UPDATE users SET challenge_streak = 0 WHERE id = $1', [userId]);
   }
