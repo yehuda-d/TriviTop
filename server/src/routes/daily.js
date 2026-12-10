@@ -12,14 +12,15 @@ function previousDay(isoDate) {
   return d.toISOString().slice(0, 10);
 }
 
-// Pure: streak grows by one per consecutive Israel day (capped at the bonus table length), resets after a gap.
+// Pure: streak grows by one per consecutive Israel day; after the last day of the bonus table
+// the week starts over at day 1. A missed day also resets to day 1.
 function dailyState({ daily_streak, last_claim }, today, bonus) {
   const max = bonus.length;
   if (last_claim === today) {
     const day = Math.min(Math.max(daily_streak, 1), max);
     return { available: false, streakDay: day, amount: bonus[day - 1] };
   }
-  const day = last_claim === previousDay(today) ? Math.min(daily_streak + 1, max) : 1;
+  const day = last_claim === previousDay(today) ? (daily_streak % max) + 1 : 1;
   return { available: true, streakDay: day, amount: bonus[day - 1] };
 }
 
