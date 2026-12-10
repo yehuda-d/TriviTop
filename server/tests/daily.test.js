@@ -18,7 +18,9 @@ test('dailyState: streak rules', () => {
   expect(dailyState({ daily_streak: 0, last_claim: null }, today, BONUS)).toEqual({ available: true, streakDay: 1, amount: 10 });
   expect(dailyState({ daily_streak: 3, last_claim: '2026-11-27' }, today, BONUS)).toEqual({ available: true, streakDay: 4, amount: 25 });
   expect(dailyState({ daily_streak: 3, last_claim: '2026-11-26' }, today, BONUS)).toEqual({ available: true, streakDay: 1, amount: 10 });
-  expect(dailyState({ daily_streak: 7, last_claim: '2026-11-27' }, today, BONUS)).toEqual({ available: true, streakDay: 7, amount: 50 });
+  // After day 7 the week starts over at day 1.
+  expect(dailyState({ daily_streak: 7, last_claim: '2026-11-27' }, today, BONUS)).toEqual({ available: true, streakDay: 1, amount: 10 });
+  expect(dailyState({ daily_streak: 6, last_claim: '2026-11-27' }, today, BONUS)).toEqual({ available: true, streakDay: 7, amount: 50 });
   expect(dailyState({ daily_streak: 2, last_claim: today }, today, BONUS)).toEqual({ available: false, streakDay: 2, amount: 15 });
   expect(dailyState({ daily_streak: 1, last_claim: '2026-02-28' }, '2026-03-01', BONUS).streakDay).toBe(2);
 });
