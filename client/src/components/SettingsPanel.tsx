@@ -27,7 +27,6 @@ export function SettingsPanel() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{`⚙️ ${strings.settingsTitle}`}</Text>
       {ROWS.map(r => (
         <View key={r.key} style={styles.row}>
           <Text style={styles.label}>{r.label}</Text>
@@ -49,7 +48,6 @@ const styles = StyleSheet.create({
     gap: 4, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(251,191,36,0.3)',
     backgroundColor: 'rgba(30,58,138,0.45)', marginTop: 8,
   },
-  title: { fontFamily: fonts.black, fontSize: 18, color: colors.goldLight, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontFamily: fonts.bold, fontSize: 16, color: colors.white },
   note: { fontFamily: fonts.regular, fontSize: 13, color: colors.error, textAlign: 'center' },

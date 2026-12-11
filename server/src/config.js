@@ -17,15 +17,15 @@ const DEFAULTS = {
   reverse_question_seconds: 7,
   reverse_max_text_length: 45,
   lives: 3,
-  revive_cost: 30,
+  revive_cost: 50,
   master_quiz_length: 15,
   master_question_seconds: 10,
   master_difficulty_mix: { 1: 0, 2: 30, 3: 70 },
   master_xp_per_correct: 15,
   master_first_pass_diamonds: 25,
-  hint_cost: 20,
-  skip_cost: 30,
-  reveal_cost: 50,
+  hint_cost: 30,
+  skip_cost: 50,
+  reveal_cost: 80,
   hint_limit: 3,
   skip_limit: 1,
   reveal_limit: 1,
@@ -83,7 +83,7 @@ const DEFAULTS = {
   // Extra reward on these days of a streak of passed challenges (every 7th day pays the 7 bonus, every 3rd the 3 bonus).
   daily_streak_bonus: { 3: { diamonds: 10, coins: 20 }, 7: { diamonds: 30, coins: 50 } },
   // Special topics: unlock price, and how many active questions a topic needs before it is offered.
-  special_topic_cost: 150,
+  special_topic_cost: 300,
   special_topic_min_questions: 60,
 };
 

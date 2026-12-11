@@ -64,7 +64,7 @@ test('revive once with diamonds, then play continues; a second revive is refused
   const r = await request(app).post(`/api/quiz/${s.sessionId}/revive`).set(auth).send({ payWith: 'diamonds', requestId: reqId() });
   expect(r.status).toBe(200);
   expect(r.body).toMatchObject({ lives: 1, failed: false });
-  expect(await diamonds()).toBe(70);
+  expect(await diamonds()).toBe(50);
   const next = await answer(s.sessionId, s.questions[3].id, null);
   expect(next.body).toMatchObject({ lives: 0, failed: true });
   const again = await request(app).post(`/api/quiz/${s.sessionId}/revive`).set(auth).send({ payWith: 'diamonds', requestId: reqId() });

@@ -20,13 +20,13 @@ afterAll(closeDb);
 const post = (kind, body) => request(app).post(`/api/quiz/${sessionId}/${kind}`).set(auth).send(body);
 const diamonds = async () => (await pool.query('SELECT diamonds FROM users WHERE id = $1', [user.id])).rows[0].diamonds;
 
-test('hint with diamonds charges 20 and removes two wrong answers', async () => {
+test('hint with diamonds charges 30 and removes two wrong answers', async () => {
   const q = questions[0];
   const res = await post('hint', { questionId: q.id, payWith: 'diamonds', requestId: reqId() });
   expect(res.status).toBe(200);
   expect(res.body.removed).toHaveLength(2);
   res.body.removed.forEach(a => expect(a).not.toBe('נכון'));
-  expect(res.body.user.diamonds).toBe(180);
+  expect(res.body.user.diamonds).toBe(170);
 });
 
 test('same requestId is charged once and returns the same body', async () => {
@@ -34,7 +34,7 @@ test('same requestId is charged once and returns the same body', async () => {
   const a = await post('hint', body);
   const b = await post('hint', body);
   expect(b.body).toEqual(a.body);
-  expect(await diamonds()).toBe(180);
+  expect(await diamonds()).toBe(170);
 });
 
 test('hint limit is 3 per quiz and one per question', async () => {
@@ -49,7 +49,7 @@ test('a second hint on the same question returns the first one, free', async () 
   const again = await post('hint', { questionId: questions[0].id, payWith: 'diamonds', requestId: reqId() });
   expect(again.status).toBe(200);
   expect(again.body.removed).toEqual(first.body.removed);
-  expect(await diamonds()).toBe(180);
+  expect(await diamonds()).toBe(170);
 });
 
 test('insufficient diamonds returns 402 and charges nothing', async () => {
@@ -89,16 +89,16 @@ test('skip replaces the question in place with a new one from the same topic, on
   const { rows: [s] } = await pool.query('SELECT question_ids FROM quiz_sessions WHERE id = $1', [sessionId]);
   expect(s.question_ids).toHaveLength(10);
   expect(s.question_ids[2]).toBe(rep.id);
-  expect(await diamonds()).toBe(170);
+  expect(await diamonds()).toBe(150);
   expect((await post('skip', { questionId: questions[3].id, payWith: 'diamonds', requestId: reqId() })).status).toBe(409);
 });
 
-test('reveal returns the correct answer, charges 50, once per quiz', async () => {
+test('reveal returns the correct answer, charges 80, once per quiz', async () => {
   const res = await post('reveal', { questionId: questions[0].id, payWith: 'diamonds', requestId: reqId() });
   expect(res.body.correctAnswer).toBe('נכון');
-  expect(await diamonds()).toBe(150);
+  expect(await diamonds()).toBe(120);
   expect((await post('reveal', { questionId: questions[1].id, payWith: 'diamonds', requestId: reqId() })).status).toBe(409);
-  expect(await diamonds()).toBe(150);
+  expect(await diamonds()).toBe(120);
 });
 
 test('helpers are refused on an answered question', async () => {
