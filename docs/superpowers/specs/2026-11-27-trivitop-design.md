@@ -406,3 +406,12 @@
 - **Map:** moved to its own screen. After a path or master level, the result screen returns to the map; other modes return home.
 - **Settings screen** (`/settings`): sound, music, vibration, notifications, feedback and privacy policy. These moved out of the profile screen.
 - **Prices raised** (diamonds were too easy to spend freely): hint 💎30, skip 💎50, reveal 💎80, revive 💎50, special topic 💎300. Income is unchanged. Production values are updated by migration 014.
+
+## 21. Update notices (v7)
+- `server/src/release.js` holds the latest build that is live in Google Play, plus a message.
+- **Release flow:** after the new version is *published* in Play Console (managed publishing is on), raise `versionCode` there, update the message, then push.
+  - On boot, the server claims `announced_version_code` in `config` atomically.
+  - It then pushes the message once to every device whose token build is older or unknown.
+  - Tapping the push opens the Play Store page.
+- **App:** sends its build with the push token, and calls `GET /api/app/version` on launch. If Play has a newer build, it shows a "new version available" prompt with "update" and "later" buttons, once per launch.
+- Version 6 has no prompt and does not send its build. Those devices still get the push.

@@ -44,6 +44,7 @@ app.use('/api/coins', require('./routes/coins'));
 app.use('/api/achievements', require('./routes/achievements'));
 app.use('/api/duel', require('./routes/duel'));
 app.use('/api/feedback', require('./routes/feedback'));
+app.use('/api/app', require('./routes/app'));
 
 // Unexpected errors go to Sentry (when configured), then to the handler below.
 if (process.env.SENTRY_DSN) require('@sentry/node').setupExpressErrorHandler(app);

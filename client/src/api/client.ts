@@ -56,6 +56,8 @@ export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
   return data as T;
 }
 
+export type AppVersion = { latest: number; message: string; storeUrl: string };
+
 export const api = {
   getMe: () => request<User>('/api/me'),
   updateMe: (body: { nickname?: string; avatar?: string }) => request<User>('/api/me', { method: 'PATCH', body }),
@@ -79,6 +81,7 @@ export const api = {
     request<{ diamonds: number; user: User }>(`/api/achievements/${encodeURIComponent(key)}/claim`, { method: 'POST' }),
   sendFeedback: (body: { message: string; appVersion?: string; device?: string }) =>
     request<void>('/api/feedback', { method: 'POST', body }),
-  savePushToken: (token: string) => request<void>('/api/me/push-token', { method: 'POST', body: { token } }),
+  savePushToken: (token: string, build: number | null) => request<void>('/api/me/push-token', { method: 'POST', body: { token, build } }),
+  appVersion: () => request<AppVersion>('/api/app/version'),
   duelRecent: () => request<{ opponents: RecentOpponent[] }>('/api/duel/recent'),
 };

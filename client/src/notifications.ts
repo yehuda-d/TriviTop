@@ -2,12 +2,13 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { api, request } from '@/api/client';
 import { economy } from '@/api/economy';
 import { tokenStorage } from '@/api/tokenStorage';
 import { getSettings, settingsReady, subscribeSettings } from '@/settings';
 import { strings } from '@/strings/he';
+import { currentBuild } from '@/components/UpdatePrompt';
 
 // Local reminders (daily challenge, streak, wheel, "we miss you"), rescheduled every time the app
 // opens, plus the Expo push token so past opponents can invite the player to a duel.
@@ -43,10 +44,13 @@ export function setupNotifications() {
       name: strings.channelDuels, importance: AndroidImportance.HIGH, sound: 'default',
     }).catch(() => {});
   }
-  // A tap on a notification opens its link (duel invites carry trivitop://invite/CODE).
+  // A tap on a notification opens its link: duel invites carry trivitop://invite/CODE,
+  // update notices the Google Play page.
   const open = (r: Notifications.NotificationResponse | null) => {
-    const url = r?.notification.request.content.data?.url;
+    const data = r?.notification.request.content.data;
+    const url = data?.url;
     if (typeof url !== 'string') return;
+    if (data?.type === 'update') { Linking.openURL(url).catch(() => {}); return; }
     const code = url.match(/invite\/([A-Z2-9]{6})/)?.[1];
     if (code) router.push({ pathname: '/invite/[code]', params: { code } });
   };
@@ -70,7 +74,7 @@ async function registerPushToken() {
   if (!(await permitted())) return;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
   const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-  await api.savePushToken(token);
+  await api.savePushToken(token, currentBuild());
   await tokenStorage.set(TOKEN_KEY, token);
 }
 

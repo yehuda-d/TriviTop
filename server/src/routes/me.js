@@ -13,9 +13,9 @@ router.get('/', (req, res) => {
 
 // The device's Expo push token (duel invites from past opponents).
 router.post('/push-token', async (req, res) => {
-  const { token } = req.body || {};
+  const { token, build } = req.body || {};
   if (!isPushToken(token)) return res.status(400).json({ error: 'invalid_token' });
-  await saveToken(req.user.id, token);
+  await saveToken(req.user.id, token, Number.isInteger(build) && build > 0 && build < 1e6 ? build : null);
   res.status(204).end();
 });
 
