@@ -13,6 +13,7 @@ import { setupNotifications } from '@/notifications';
 import { markFirstSeen } from '@/review';
 import { startAudio } from '@/sound/sound';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
+import { RewardBurstHost } from '@/components/RewardBurst';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -61,6 +62,7 @@ function RootLayout() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
         <UpdatePrompt />
+        <RewardBurstHost />
       </View>
     </ThemeProvider>
   );

@@ -1,11 +1,18 @@
+import { type ComponentRef, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useRewardTarget } from '@/components/RewardBurst';
 import { colors, fonts, radius } from '@/theme';
 
 export function DiamondCounter({ value, coins }: { value: number; coins?: number }) {
+  const diamondsRef = useRef<ComponentRef<typeof View>>(null);
+  const coinsRef = useRef<ComponentRef<typeof View>>(null);
+  // Rewards fly into these.
+  useRewardTarget('diamonds', diamondsRef);
+  useRewardTarget('coins', coinsRef);
   return (
     <View style={styles.pill}>
-      <Text style={styles.text}>💎 {value}</Text>
-      {coins !== undefined ? <Text style={styles.text}>  🪙 {coins}</Text> : null}
+      <View ref={diamondsRef} collapsable={false}><Text style={styles.text}>💎 {value}</Text></View>
+      {coins !== undefined ? <View ref={coinsRef} collapsable={false}><Text style={styles.text}>  🪙 {coins}</Text></View> : null}
     </View>
   );
 }
