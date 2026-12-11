@@ -46,7 +46,7 @@ const DEFAULTS = {
   coin_refill_to: 40,
   coins_per_ad: 20,
   coin_ads_per_day: 3,
-  diamonds_to_coins: { diamonds: 10, coins: 50 },
+  diamonds_to_coins: { diamonds: 70, coins: 20 },
   wheel_prizes: [
     { type: 'diamonds', amount: 5, weight: 25 },
     { type: 'coins', amount: 20, weight: 15 },

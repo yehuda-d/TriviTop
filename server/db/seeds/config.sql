@@ -17,7 +17,7 @@ INSERT INTO config (key, value) VALUES
   ('coin_refill_to', '40'),
   ('coins_per_ad', '20'),
   ('coin_ads_per_day', '3'),
-  ('diamonds_to_coins', '{"diamonds":10,"coins":50}'),
+  ('diamonds_to_coins', '{"diamonds":70,"coins":20}'),
   ('reverse_question_seconds', '7'),
   ('reverse_max_text_length', '45'),
   ('free_batch', '10'),

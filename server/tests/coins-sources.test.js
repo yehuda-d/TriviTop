@@ -17,7 +17,7 @@ const post = (path, body) => request(app).post(`/api/coins${path}`).set(auth).se
 test('state: refill, ads left, conversion rate', async () => {
   await setCoins(5);
   const { body } = await request(app).get('/api/coins').set(auth);
-  expect(body).toMatchObject({ user: { coins: 5 }, refill: { available: true, to: 40 }, ads: { left: 3, coins: 20 }, convert: { diamonds: 10, coins: 50 } });
+  expect(body).toMatchObject({ user: { coins: 5 }, refill: { available: true, to: 40 }, ads: { left: 3, coins: 20 }, convert: { diamonds: 70, coins: 20 } });
 });
 
 test('daily refill tops up to 40 once a day, never when you already have 40+', async () => {
@@ -31,9 +31,10 @@ test('daily refill tops up to 40 once a day, never when you already have 40+', a
   expect((await post('/refill')).status).toBe(409);
 });
 
-test('convert 💎10 → 🪙50; not enough diamonds is 402', async () => {
+test('convert 💎70 → 🪙20; not enough diamonds is 402', async () => {
   await setCoins(0);
-  expect((await post('/convert')).body.user).toMatchObject({ diamonds: 15, coins: 50 });
+  await pool.query('UPDATE users SET diamonds = 150 WHERE id = $1', [user.id]);
+  expect((await post('/convert')).body.user).toMatchObject({ diamonds: 80, coins: 20 });
   await post('/convert');
   expect((await post('/convert')).status).toBe(402);
 });
