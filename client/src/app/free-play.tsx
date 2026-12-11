@@ -24,7 +24,8 @@ export default function FreePlay() {
   const [difficulty, setDifficulty] = useState<1 | 2 | 3>(1);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const params = useLocalSearchParams<{ reverse?: string }>();
+  const params = useLocalSearchParams<{ reverse?: string; special?: string }>();
+  const specialOnly = params.special === '1';
   const [reverse, setReverse] = useState(params.reverse === '1');
   const [status, setStatus] = useState<FreeStatus | null>(null);
   const refreshStatus = useCallback(() => { api.freeStatus().then(setStatus).catch(() => {}); }, []);
@@ -59,13 +60,13 @@ export default function FreePlay() {
 
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
-      <ScreenHeader title={reverse ? strings.reverse : strings.freePlay} />
+      <ScreenHeader title={specialOnly ? strings.specialTopics : reverse ? strings.reverse : strings.freePlay} />
       <Pressable style={[styles.reverseRow, reverse && styles.selected]} onPress={() => setReverse(r => !r)} accessibilityRole="switch" accessibilityState={{ checked: reverse }}>
         <Text style={styles.reverseText}>{strings.reverseToggle}</Text>
         <Switch value={reverse} onValueChange={setReverse} trackColor={{ true: colors.goldDark, false: 'rgba(255,255,255,0.2)' }} thumbColor={colors.goldLight} />
       </Pressable>
-      <Text style={styles.section}>{strings.chooseTopic}</Text>
-      {!topics ? <ActivityIndicator color={colors.goldBorder} /> : (
+      {specialOnly ? null : <Text style={styles.section}>{strings.chooseTopic}</Text>}
+      {specialOnly ? null : !topics ? <ActivityIndicator color={colors.goldBorder} /> : (
         <View style={styles.grid}>
           {topics.map(t => (
             <Pressable

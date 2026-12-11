@@ -69,7 +69,7 @@ describe('helper retries with a new requestId', () => {
     const b = await post('hint', 'request-bbbb');
     expect(b.status).toBe(200);
     expect(b.body.removed).toEqual(a.body.removed);
-    expect((await pool.query('SELECT diamonds FROM users WHERE id = $1', [u.user.id])).rows[0].diamonds).toBe(180);
+    expect((await pool.query('SELECT diamonds FROM users WHERE id = $1', [u.user.id])).rows[0].diamonds).toBe(170);
   });
 
   test('a repeated reveal returns the answer without charging', async () => {
@@ -77,7 +77,7 @@ describe('helper retries with a new requestId', () => {
     const again = await post('reveal', 'request-dddd');
     expect(again.status).toBe(200);
     expect(again.body.correctAnswer).toBe('נכון');
-    expect((await pool.query('SELECT diamonds FROM users WHERE id = $1', [u.user.id])).rows[0].diamonds).toBe(150);
+    expect((await pool.query('SELECT diamonds FROM users WHERE id = $1', [u.user.id])).rows[0].diamonds).toBe(120);
   });
 });
 

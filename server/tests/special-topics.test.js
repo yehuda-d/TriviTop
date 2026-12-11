@@ -42,7 +42,7 @@ test('special list: 12 topics, the price, and ready only once there are enough q
   const u = await user();
   let res = await u.get('/api/topics/special');
   expect(res.status).toBe(200);
-  expect(res.body.cost).toBe(150);
+  expect(res.body.cost).toBe(300);
   expect(res.body.topics).toHaveLength(12);
   expect(res.body.topics[0]).toEqual({ id: friends, slug: 'friends', name: 'חברים', icon: '☕', unlocked: false, ready: false });
 
@@ -55,18 +55,18 @@ test('special list: 12 topics, the price, and ready only once there are enough q
 
 test('unlocking costs diamonds once; not ready, unknown and general topics are refused', async () => {
   await seedQuestions('friends', 1, 60);
-  const poor = await user(100);
+  const poor = await user(250);
   expect((await poor.post(`/api/topics/${friends}/unlock`)).body.error).toBe('insufficient_diamonds');
   expect((await pool.query('SELECT count(*)::int AS n FROM user_topics')).rows[0].n).toBe(0);
 
-  const u = await user(200);
+  const u = await user(400);
   const res = await u.post(`/api/topics/${friends}/unlock`);
   expect(res.status).toBe(200);
-  expect(res.body.user.diamonds).toBe(50);
+  expect(res.body.user.diamonds).toBe(100);
   expect(res.body.topic).toMatchObject({ slug: 'friends', unlocked: true });
   expect((await u.post(`/api/topics/${friends}/unlock`)).status).toBe(409);
   const { rows: [tx] } = await pool.query("SELECT delta, ref FROM diamond_transactions WHERE reason = 'topic_unlock'");
-  expect(tx).toEqual({ delta: -150, ref: 'friends' });
+  expect(tx).toEqual({ delta: -300, ref: 'friends' });
 
   const rich = await user(1000);
   expect((await rich.post(`/api/topics/${await idOf('nba')}/unlock`)).body.error).toBe('topic_not_ready');
@@ -77,7 +77,7 @@ test('unlocking costs diamonds once; not ready, unknown and general topics are r
 
 test('free play on a special topic needs it unlocked', async () => {
   await seedQuestions('friends', 1, 60);
-  const u = await user(200);
+  const u = await user(400);
   const start = () => u.post('/api/quiz/start', { mode: 'free', topicId: friends, difficulty: 1 });
   let res = await start();
   expect(res.status).toBe(403);
@@ -106,8 +106,8 @@ describe('duels on special topics', () => {
 
   test('both players need the topic unlocked', async () => {
     await seedQuestions('friends', 1, 60);
-    const a = await user(200);
-    const b = await user(200);
+    const a = await user(400);
+    const b = await user(400);
     await expect(engine.invite(a.user.id, { topicId: friends })).rejects.toMatchObject({ code: 'topic_locked' });
     await a.post(`/api/topics/${friends}/unlock`);
     await expect(engine.invite(a.user.id, { topicId: friends, notify: b.user.id }))

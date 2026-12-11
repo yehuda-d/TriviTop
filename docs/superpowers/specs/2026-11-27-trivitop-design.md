@@ -397,3 +397,12 @@
 - **Ready:** a topic is offered (and can be unlocked) only once it has `special_topic_min_questions` (60) active questions; until then the app shows it as "coming soon". The nightly fill job generates questions for special topics like any other (thinnest first).
 - **Kept apart:** `GET /api/topics` lists general topics only (older app versions would otherwise show special topics unlocked); the level path and mixed-topic games (daily challenge) never use special topics.
 - **Not doing:** Bagrut prep; user-requested topics.
+
+## 20. Home screen, settings and prices (v7)
+- **Home screen:**
+  - A "🌳 My path" card showing world, level and topic, total stars, and buttons for the tree map (`/path`) and "continue".
+  - Tiles for: daily challenge, head-to-head, free play, reverse mode, special topics (`/free-play?special=1`), wheel.
+  - The top bar holds ⚙️ settings, achievements, the leaderboard and the profile.
+- **Map:** moved to its own screen. After a path or master level, the result screen returns to the map; other modes return home.
+- **Settings screen** (`/settings`): sound, music, vibration, notifications, feedback and privacy policy. These moved out of the profile screen.
+- **Prices raised** (diamonds were too easy to spend freely): hint 💎30, skip 💎50, reveal 💎80, revive 💎50, special topic 💎300. Income is unchanged. Production values are updated by migration 014.

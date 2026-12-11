@@ -63,6 +63,7 @@ export default function ResultScreen() {
     : result.failed ? strings.levelFailed
       : result.mode === 'free' && result.newRecord ? strings.newRecord : null;
   const endless = result.mode === 'free';
+  const toPath = result.mode === 'path' || result.mode === 'master';
   const canTryMaster = result.mode === 'path' && !result.failed && result.stars >= 1 && !!result.levelId;
 
   const again = async () => {
@@ -118,8 +119,8 @@ export default function ResultScreen() {
       <View style={styles.buttons}>
         <GoldButton variant="outline" title={strings.shareResult} onPress={() => shareView(cardRef, shareText)} />
         <GoldButton
-          title={strings.toHome}
-          onPress={async () => { if (result.interstitial) await showInterstitial(); router.replace('/'); }}
+          title={toPath ? strings.toPath : strings.toHome}
+          onPress={async () => { if (result.interstitial) await showInterstitial(); router.dismissTo(toPath ? '/path' : '/'); }}
         />
         {canTryMaster ? <GoldButton title={strings.masterTry} onPress={startMaster} disabled={busy} /> : null}
         {/* The daily challenge is once a day, so there is no "play again". */}
