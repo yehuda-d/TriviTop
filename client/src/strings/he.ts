@@ -7,7 +7,7 @@ export const strings = {
   updateNow: '⬇️ לעדכון',
   updateLater: 'אחר כך',
   pathTitle: '🗺️ מפת השלבים',
-  myPath: '🌳 המסלול שלי',
+  myPath: '🧭 המסלול שלי',
   mapButton: '🗺️ מפת השלבים',
   starsProgress: (got: number, total: number) => `⭐ ${got}/${total}`,
   specialTile: 'נושאים מיוחדים',
