@@ -17,6 +17,18 @@ export function DiamondCounter({ value, coins }: { value: number; coins?: number
   );
 }
 
+// 1234567 → "1,234,567"
+export const formatPoints = (n: number) => String(Math.max(0, Math.floor(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+// The player's total points (the all-time leaderboard score).
+export function PointsBadge({ value }: { value: number }) {
+  return (
+    <View style={styles.pill}>
+      <Text style={styles.text}>{`🏆 ${formatPoints(value)}`}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row', alignItems: 'center',
