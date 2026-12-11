@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
 import type { PathResponse, User } from '@/api/types';
-import { DiamondCounter } from '@/components/DiamondCounter';
+import { DiamondCounter, PointsBadge } from '@/components/DiamondCounter';
 import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { startQuizAndGo } from '@/quiz/startQuiz';
@@ -105,9 +105,14 @@ export default function Home() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.topBar}>
-        <Pressable accessibilityLabel={strings.store} onPress={() => router.push('/store')} hitSlop={8}>
-          <DiamondCounter value={me.diamonds} coins={me.coins ?? 0} />
-        </Pressable>
+        <View style={styles.topLeft}>
+          <Pressable accessibilityLabel={strings.store} onPress={() => router.push('/store')} hitSlop={8}>
+            <DiamondCounter value={me.diamonds} coins={me.coins ?? 0} />
+          </Pressable>
+          <Pressable accessibilityLabel={strings.leaderboard} onPress={() => router.push('/leaderboard')} hitSlop={8}>
+            <PointsBadge value={me.xp} />
+          </Pressable>
+        </View>
         <View style={styles.topRight}>
           <Pressable accessibilityLabel={strings.settingsTitle} onPress={() => router.push('/settings')} hitSlop={10}>
             <Text style={styles.icon}>⚙️</Text>
@@ -115,9 +120,6 @@ export default function Home() {
           <Pressable accessibilityLabel={strings.achievementsTitle} onPress={() => router.push('/achievements')} hitSlop={10}>
             <Text style={styles.icon}>🏅</Text>
             {unclaimed > 0 ? <Text style={styles.dot}>{unclaimed}</Text> : null}
-          </Pressable>
-          <Pressable accessibilityLabel={strings.leaderboard} onPress={() => router.push('/leaderboard')} hitSlop={10}>
-            <Text style={styles.icon}>🏆</Text>
           </Pressable>
           <Pressable accessibilityLabel={strings.profile} onPress={() => router.push('/profile')} hitSlop={12}>
             <AvatarBadge avatar={me.avatar} size={42} />
@@ -158,6 +160,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
+  topLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { fontSize: 28 },
   dot: {
