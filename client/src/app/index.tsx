@@ -13,7 +13,7 @@ import { DailyBonusModal } from '@/components/DailyBonusModal';
 import { strings } from '@/strings/he';
 import { setWorld } from '@/worldTheme';
 import { refreshReminders } from '@/notifications';
-import { rewardCue } from '@/sound/cues';
+import { showReward } from '@/components/RewardBurst';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { colors, fonts, radius } from '@/theme';
 
@@ -64,7 +64,7 @@ export default function Home() {
     try {
       const r = await economy.claimDaily();
       setMe(r.user);
-      rewardCue();
+      showReward('diamonds', r.amount);
     } catch {
       // already claimed or offline — just close
     } finally {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { economy, type CoinState } from '@/api/economy';
@@ -6,6 +6,7 @@ import type { User } from '@/api/types';
 import { AdCancelledError, showRewarded } from '@/ads/ads';
 import { retryUntilVerified } from '@/economy/retry';
 import { GoldButton } from '@/components/GoldButton';
+import { showReward, useRewardTarget } from '@/components/RewardBurst';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 
@@ -14,6 +15,8 @@ export function CoinsPanel({ onUser }: { onUser?: (u: User) => void }) {
   const [state, setState] = useState<CoinState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const titleRef = useRef<ComponentRef<typeof View>>(null);
+  useRewardTarget('coins', titleRef);
 
   const apply = useCallback((s: CoinState) => { setState(s); onUser?.(s.user); }, [onUser]);
   useEffect(() => { economy.getCoins().then(apply).catch(() => {}); }, [apply]);
@@ -22,7 +25,9 @@ export function CoinsPanel({ onUser }: { onUser?: (u: User) => void }) {
     setBusy(true);
     setError(null);
     try {
-      apply(await fn());
+      const next = await fn();
+      showReward('coins', (next.user.coins ?? 0) - (state?.user.coins ?? 0));
+      apply(next);
     } catch (e) {
       if (!(e instanceof AdCancelledError)) setError(e instanceof ApiError ? e.userMessage : strings.adFailed);
     } finally {
@@ -33,7 +38,7 @@ export function CoinsPanel({ onUser }: { onUser?: (u: User) => void }) {
   if (!state) return null;
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{`${strings.coinsTitle}: 🪙 ${state.user.coins ?? 0}`}</Text>
+      <View ref={titleRef} collapsable={false}><Text style={styles.title}>{`${strings.coinsTitle}: 🪙 ${state.user.coins ?? 0}`}</Text></View>
       {state.refill.available ? (
         <GoldButton title={strings.coinsRefill(state.refill.to)} onPress={() => run(economy.refillCoins)} disabled={busy} />
       ) : null}

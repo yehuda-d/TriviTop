@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AdCancelledError, showRewarded } from '@/ads/ads';
@@ -9,7 +9,7 @@ import { CoinsPanel } from '@/components/CoinsPanel';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { retryUntilVerified } from '@/economy/retry';
-import { rewardCue } from '@/sound/cues';
+import { showReward, useRewardTarget } from '@/components/RewardBurst';
 import { buy, getStoreItems, recoverPurchases } from '@/store/iap';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
@@ -26,6 +26,16 @@ export default function Store() {
   const [storeDown, setStoreDown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const diamondsRef = useRef<ComponentRef<typeof View>>(null);
+  const coinsRef = useRef<ComponentRef<typeof View>>(null);
+  useRewardTarget('diamonds', diamondsRef);
+  useRewardTarget('coins', coinsRef);
+  // Fly whatever was added into the balance at the top.
+  const celebrate = (before: User | null, after: User) => {
+    if (!before) return;
+    showReward('diamonds', after.diamonds - before.diamonds);
+    showReward('coins', (after.coins ?? 0) - (before.coins ?? 0));
+  };
 
   useEffect(() => {
     api.getMe().then(setMe).catch(() => {});
@@ -43,11 +53,12 @@ export default function Store() {
     setBusy(true);
     setMessage(null);
     try {
+      const before = me;
       const { user, granted } = await buy(productId);
       setMe(user);
       if (granted) {
         setMessage({ ok: true, text: strings.purchased });
-        rewardCue();
+        celebrate(before, user);
       }
     } catch (e) {
       if (e instanceof ApiError) setMessage({ ok: false, text: e.userMessage });
@@ -60,9 +71,11 @@ export default function Store() {
     setBusy(true);
     setMessage(null);
     try {
+      const before = me;
       const rewardId = await showRewarded('diamonds');
-      setMe((await retryUntilVerified(() => economy.rewardDiamonds(rewardId))).user);
-      rewardCue();
+      const { user } = await retryUntilVerified(() => economy.rewardDiamonds(rewardId));
+      setMe(user);
+      celebrate(before, user);
     } catch (e) {
       if (!(e instanceof AdCancelledError)) setMessage({ ok: false, text: e instanceof ApiError ? e.userMessage : strings.adFailed });
     } finally {
@@ -76,7 +89,12 @@ export default function Store() {
   return (
     <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <ScreenHeader title={strings.storeTitle} />
-      {me ? <Text style={styles.balance}>{`💎 ${me.diamonds}   🪙 ${me.coins ?? 0}`}</Text> : null}
+      {me ? (
+        <View style={styles.balanceRow}>
+          <View ref={diamondsRef} collapsable={false}><Text style={styles.balance}>{`💎 ${me.diamonds}`}</Text></View>
+          <View ref={coinsRef} collapsable={false}><Text style={styles.balance}>{`🪙 ${me.coins ?? 0}`}</Text></View>
+        </View>
+      ) : null}
 
       <Text style={styles.section}>{strings.diamondsSection}</Text>
       <GoldButton title={strings.watchForDiamonds(REWARDED_DIAMONDS)} onPress={watchForDiamonds} disabled={busy} />
@@ -116,6 +134,7 @@ export default function Store() {
 
 const styles = StyleSheet.create({
   screen: { flexGrow: 1, paddingHorizontal: 16, gap: 14 },
+  balanceRow: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
   balance: { fontFamily: fonts.black, fontSize: 22, color: colors.goldLight, textAlign: 'center' },
   soon: { fontFamily: fonts.bold, fontSize: 16, color: colors.textMuted, textAlign: 'center', marginTop: 12 },
   card: {
