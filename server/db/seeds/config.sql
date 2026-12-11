@@ -57,5 +57,7 @@ INSERT INTO config (key, value) VALUES
   ('daily_difficulty_mix', '{"1":40,"2":40,"3":20}'),
   ('daily_pass', '7'),
   ('daily_rewards', '{"fail":{"diamonds":0,"coins":0,"points":10},"pass":{"diamonds":15,"coins":20,"points":50},"perfect":{"diamonds":30,"coins":40,"points":100}}'),
-  ('daily_streak_bonus', '{"3":{"diamonds":10,"coins":20},"7":{"diamonds":30,"coins":50}}')
+  ('daily_streak_bonus', '{"3":{"diamonds":10,"coins":20},"7":{"diamonds":30,"coins":50}}'),
+  -- The last app build that all devices were told about (see src/release.js); version 6 shipped before update notices.
+  ('announced_version_code', '6')
 ON CONFLICT (key) DO NOTHING;

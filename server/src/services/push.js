@@ -18,10 +18,11 @@ let transport = async (messages) => {
 };
 function setTransport(fn) { transport = fn; }
 
-async function saveToken(userId, token) {
+// build: the app's Android versionCode (older apps don't send it).
+async function saveToken(userId, token, build = null) {
   await pool.query(
-    `INSERT INTO push_tokens (token, user_id) VALUES ($1, $2)
-     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, updated_at = now()`, [token, userId]);
+    `INSERT INTO push_tokens (token, user_id, build) VALUES ($1, $2, $3)
+     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, build = EXCLUDED.build, updated_at = now()`, [token, userId, build]);
 }
 
 async function hasToken(userId) {
@@ -29,23 +30,39 @@ async function hasToken(userId) {
   return rowCount > 0;
 }
 
-// Sends to every device of the user. Never throws: a push is best effort.
-async function sendPush(userId, { title, body, data, channelId = 'default' }) {
+// Expo accepts up to 100 messages per request.
+const BATCH = 100;
+
+// Sends one message to each token. Never throws: a push is best effort. Returns how many were delivered to Expo.
+async function sendToTokens(tokens, { title, body, data, channelId = 'default' }) {
+  let delivered = 0;
+  for (let i = 0; i < tokens.length; i += BATCH) {
+    const batch = tokens.slice(i, i + BATCH);
+    try {
+      const messages = batch.map(to => ({ to, title, body, data, sound: 'default', channelId, priority: 'high' }));
+      const tickets = await transport(messages);
+      // Forget devices that uninstalled the app.
+      const dead = tickets
+        .map((t, j) => (t && t.status === 'error' && t.details && t.details.error === 'DeviceNotRegistered' ? batch[j] : null))
+        .filter(Boolean);
+      if (dead.length) await pool.query('DELETE FROM push_tokens WHERE token = ANY($1)', [dead]);
+      delivered += batch.length - dead.length;
+    } catch (err) {
+      console.error('push failed', err.message);
+    }
+  }
+  return delivered;
+}
+
+// Sends to every device of the user.
+async function sendPush(userId, message) {
   try {
     const { rows } = await pool.query('SELECT token FROM push_tokens WHERE user_id = $1', [userId]);
-    if (!rows.length) return 0;
-    const messages = rows.map(r => ({ to: r.token, title, body, data, sound: 'default', channelId, priority: 'high' }));
-    const tickets = await transport(messages);
-    // Forget devices that uninstalled the app.
-    const dead = tickets
-      .map((t, i) => (t && t.status === 'error' && t.details && t.details.error === 'DeviceNotRegistered' ? rows[i].token : null))
-      .filter(Boolean);
-    if (dead.length) await pool.query('DELETE FROM push_tokens WHERE token = ANY($1)', [dead]);
-    return rows.length - dead.length;
+    return await sendToTokens(rows.map(r => r.token), message);
   } catch (err) {
     console.error('push failed', err.message);
     return 0;
   }
 }
 
-module.exports = { isPushToken, saveToken, hasToken, sendPush, setTransport };
+module.exports = { isPushToken, saveToken, hasToken, sendPush, sendToTokens, setTransport };

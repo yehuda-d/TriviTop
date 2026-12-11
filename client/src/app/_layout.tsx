@@ -12,6 +12,7 @@ import { recoverPurchases } from '@/store/iap';
 import { setupNotifications } from '@/notifications';
 import { markFirstSeen } from '@/review';
 import { startAudio } from '@/sound/sound';
+import { UpdatePrompt } from '@/components/UpdatePrompt';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -59,6 +60,7 @@ function RootLayout() {
         <LinearGradient colors={gradient} style={StyleSheet.absoluteFill} />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
+        <UpdatePrompt />
       </View>
     </ThemeProvider>
   );
