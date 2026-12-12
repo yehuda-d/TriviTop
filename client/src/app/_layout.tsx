@@ -17,16 +17,17 @@ import { RewardBurstHost } from '@/components/RewardBurst';
 
 SplashScreen.preventAutoHideAsync();
 
-// Crash reports (including native crashes on startup), traces and logs. Off when no DSN is set.
+// Crash reports (including native crashes on startup), traces and logs. Off when no DSN is set,
+// and off in development so local testing never shows up in the reports.
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 Sentry.init({
   dsn: SENTRY_DSN,
-  enabled: !!SENTRY_DSN,
-  environment: __DEV__ ? 'development' : 'production',
+  enabled: !!SENTRY_DSN && !__DEV__,
+  environment: 'production',
   // Players are anonymous: no IP address or other personal data.
   sendDefaultPii: false,
-  // Every trace while developing, a sample of real players.
-  tracesSampleRate: __DEV__ ? 1.0 : 0.1,
+  // A sample of real players.
+  tracesSampleRate: 0.1,
   enableLogs: true,
 });
 
