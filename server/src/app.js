@@ -13,7 +13,12 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/health', async (req, res) => {
+// UptimeRobot pings /health every few minutes to keep Render awake. It must not query the
+// database: otherwise Neon never reaches its 5-minute idle suspend and the compute runs 24/7.
+app.get('/health', (req, res) => res.json({ ok: true }));
+
+// Manual database check (not monitored).
+app.get('/health/db', async (req, res) => {
   try {
     await pool.query('SELECT 1');
     res.json({ ok: true, db: true });
