@@ -162,6 +162,7 @@
 ### 6.3 שרת
 - Express 5 הקיים + `socket.io` לחדרי דו-קרב, באותו תהליך.
 - `/health` ל-UptimeRobot (לא נוגע במסד, כדי ש-Neon יוכל להירדם). `/health/db` לבדיקת מסד ידנית.
+- הגבלת קצב בזיכרון (`src/rateLimit.js`, תשובה 429 `rate_limited`) על `/api`: 1000 בדקה לכתובת IP, 120 בדקה לשחקן, 20 חשבונות אורח ל-10 דקות לכתובת, 20 פידבקים ודיווחים לשעה לשחקן. כתובת ה-IP נלקחת מ-`CF-Connecting-IP` (Render יושב מאחורי Cloudflare).
 - הפורט מגיע מ-`process.env.PORT` (Render), חיבור DB דרך `DATABASE_URL` (Neon, SSL).
 - הגדרות משחק (מחירים, ספים, פרסים בגלגל) בטבלת `config` — אפשר לשנות בלי לשחרר גרסה.
 - בפיתוח מקומי: docker-compose הקיים ל-Postgres.
