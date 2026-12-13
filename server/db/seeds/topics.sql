@@ -23,7 +23,7 @@ ON CONFLICT (slug) DO NOTHING;
 
 -- Special topics (unlocked with diamonds; prompt_name tells the question generator what they are).
 INSERT INTO topics (slug, name_he, icon, sort, is_special, prompt_name) VALUES
-  ('friends', 'חברים', '☕', 101, true, 'סדרת הטלוויזיה האמריקאית "חברים" (Friends, 1994–2004): הדמויות, העלילות, הפרקים והשחקנים'),
+  ('friends', 'חברים (Friends)', '☕', 101, true, 'סדרת הטלוויזיה האמריקאית "חברים" (Friends, 1994–2004): הדמויות, העלילות, הפרקים והשחקנים'),
   ('harry-potter', 'הארי פוטר', '🧙', 102, true, 'עולם "הארי פוטר": שבעת הספרים של ג''יי קיי רולינג וסרטי הסדרה'),
   ('marvel', 'מארוול', '🦸', 103, true, 'היקום הקולנועי של מארוול (MCU) וגיבורי העל של מארוול'),
   ('disney', 'דיסני', '🏰', 104, true, 'סרטי האנימציה של דיסני ופיקסאר והדמויות שלהם'),
