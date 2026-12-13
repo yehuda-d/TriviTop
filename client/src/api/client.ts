@@ -19,6 +19,7 @@ const USER_MESSAGES: Record<string, string> = {
   daily_done: strings.dailyDone,
   feedback_limit: strings.feedbackLimit,
   topic_locked: strings.topicLocked,
+  rate_limited: strings.rateLimited,
 };
 
 type Opts = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
