@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('./db');
+const { rateLimit } = require('./rateLimit');
 
 const app = express();
 app.use(express.json());
@@ -26,6 +27,15 @@ app.get('/health/db', async (req, res) => {
     res.status(503).json({ ok: false, db: false });
   }
 });
+
+// Rate limits (429 {error:'rate_limited'}). Generous for real players, tight enough to stop floods
+// that would spam guest accounts / reports or burn Neon compute. Per-IP limits are loose because
+// mobile carriers put many players behind one address (CGNAT).
+const MINUTE = 60_000;
+app.use('/api', rateLimit({ windowMs: MINUTE, max: 1000 }));                 // per IP, everything
+app.use('/api', rateLimit({ windowMs: MINUTE, max: 120, key: 'token' }));    // per player, everything
+app.use('/api/auth/guest', rateLimit({ windowMs: 10 * MINUTE, max: 20 })); // new accounts per IP
+app.use(['/api/feedback', '/api/questions'], rateLimit({ windowMs: 60 * MINUTE, max: 20, key: 'token' })); // feedback + reports
 
 app.use('/', require('./routes/assetlinks'));
 app.use('/invite', require('./routes/invite'));
