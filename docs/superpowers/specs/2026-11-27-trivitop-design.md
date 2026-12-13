@@ -161,7 +161,7 @@
 
 ### 6.3 שרת
 - Express 5 הקיים + `socket.io` לחדרי דו-קרב, באותו תהליך.
-- `/health` ל-UptimeRobot.
+- `/health` ל-UptimeRobot (לא נוגע במסד, כדי ש-Neon יוכל להירדם). `/health/db` לבדיקת מסד ידנית.
 - הפורט מגיע מ-`process.env.PORT` (Render), חיבור DB דרך `DATABASE_URL` (Neon, SSL).
 - הגדרות משחק (מחירים, ספים, פרסים בגלגל) בטבלת `config` — אפשר לשנות בלי לשחרר גרסה.
 - בפיתוח מקומי: docker-compose הקיים ל-Postgres.
