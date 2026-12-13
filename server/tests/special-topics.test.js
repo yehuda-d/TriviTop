@@ -44,7 +44,7 @@ test('special list: 12 topics, the price, and ready only once there are enough q
   expect(res.status).toBe(200);
   expect(res.body.cost).toBe(300);
   expect(res.body.topics).toHaveLength(12);
-  expect(res.body.topics[0]).toEqual({ id: friends, slug: 'friends', name: 'חברים', icon: '☕', unlocked: false, ready: false });
+  expect(res.body.topics[0]).toEqual({ id: friends, slug: 'friends', name: 'חברים (Friends)', icon: '☕', unlocked: false, ready: false });
 
   await seedQuestions('friends', 1, 60);
   res = await u.get('/api/topics/special');
