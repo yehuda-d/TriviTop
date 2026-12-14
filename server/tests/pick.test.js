@@ -43,6 +43,15 @@ test('borrows from neighbouring difficulties', async () => {
   expect(await pick({ difficultyMix: { 2: 100 } })).toHaveLength(10);
 });
 
+test('when medium runs out it borrows harder questions before easier ones', async () => {
+  await seedQuestions('history', 1, 15, (i) => `קל ${i}`);
+  await seedQuestions('history', 2, 4, (i) => `בינוני ${i}`);
+  await seedQuestions('history', 3, 15, (i) => `קשה ${i}`);
+  const ids = await pick({ difficultyMix: { 2: 100 } });
+  const { rows } = await pool.query('SELECT difficulty, count(*)::int AS n FROM questions WHERE id = ANY($1) GROUP BY difficulty ORDER BY difficulty', [ids]);
+  expect(rows).toEqual([{ difficulty: 2, n: 4 }, { difficulty: 3, n: 6 }]);
+});
+
 test('mix mode (topicId null) picks across topics', async () => {
   await seedQuestions('history', 1, 5);
   await seedQuestions('sports', 1, 5);
