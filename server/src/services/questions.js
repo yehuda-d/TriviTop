@@ -5,7 +5,9 @@ class NotEnoughQuestionsError extends Error {
   }
 }
 
-const NEIGHBOURS = { 1: [2, 3], 2: [1, 3], 3: [2, 1] };
+// When a difficulty runs out, borrow from these (in order). Medium borrows harder first:
+// a player who chose medium should not see the game turn easy (small pools, e.g. flags).
+const NEIGHBOURS = { 1: [2, 3], 2: [3, 1], 3: [2, 1] };
 
 function splitCount(count, mix) {
   const entries = [1, 2, 3].map(d => [d, Number(mix[d] || 0)]);
