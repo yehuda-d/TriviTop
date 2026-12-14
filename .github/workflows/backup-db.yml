@@ -1,0 +1,42 @@
+name: Backup database
+
+# Nightly encrypted dump of the production database, kept as a workflow artifact for 30 days.
+# The repository is public, so the dump is encrypted (AES-256, gpg) with the BACKUP_PASSPHRASE secret
+# before it is uploaded. Restore steps: docs/backup.md.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 0 * * *" # daily 00:30 UTC
+
+concurrency:
+  group: backup-db
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Dump and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKUP_PASSPHRASE}" ]; then echo "BACKUP_PASSPHRASE secret is missing"; exit 1; fi
+          # pg_dump needs a direct connection, not Neon's connection pooler.
+          URL="${DATABASE_URL/-pooler./.}"
+          # The client must be at least the server's major version (Neon runs Postgres 18).
+          docker run --rm -e URL="$URL" postgres:18 sh -c 'pg_dump "$URL" --format=custom --no-owner --no-privileges' > db.dump
+          test -s db.dump
+          echo "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output db.dump.gpg db.dump
+          rm db.dump
+          ls -lh db.dump.gpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivitop-db-${{ github.run_id }}
+          path: db.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
