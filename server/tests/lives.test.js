@@ -116,6 +116,31 @@ test('master: locked until the level is passed; 15 hard questions at 10s; first 
   expect((await finish(s2.sessionId)).body).toMatchObject({ masterPassed: true, diamondsEarned: 0 });
 });
 
+test('nextLevelId: the following level after a pass (also after master), none after a fail', async () => {
+  const { s: failedRun } = await play({ mode: 'path', levelId: levels[0] }, [false, false, false]);
+  expect((await finish(failedRun.sessionId)).body.nextLevelId).toBeNull();
+
+  const { s } = await play({ mode: 'path', levelId: levels[0] }, Array(15).fill(true));
+  const f = await finish(s.sessionId);
+  expect(f.body.nextLevelId).toBe(levels[1]);
+  const path = await request(app).get('/api/path').set(auth);
+  expect(path.body.levels.find(l => l.id === levels[1]).unlocked).toBe(true);
+
+  const { s: m } = await play({ mode: 'master', levelId: levels[0] }, [false, false, false]);
+  expect((await finish(m.sessionId)).body.nextLevelId).toBe(levels[1]);
+});
+
+test('nextLevelId is null after the last level', async () => {
+  const last = levels[levels.length - 1];
+  await pool.query(
+    `INSERT INTO user_level_progress (user_id, level_id, stars, best_score) SELECT $1, id, 1, 13 FROM path_levels WHERE id <> $2`,
+    [user.id, last]);
+  const { rows: [t] } = await pool.query('SELECT t.slug FROM path_levels l JOIN topics t ON t.id = l.topic_id WHERE l.id = $1', [last]);
+  if (t && t.slug !== 'history') for (const d of [1, 2, 3]) await seedQuestions(t.slug, d, 20);
+  const { s } = await play({ mode: 'path', levelId: last }, Array(15).fill(true));
+  expect((await finish(s.sessionId)).body.nextLevelId).toBeNull();
+});
+
 test('a rewarded-ad intent for revive is accepted', async () => {
   const res = await request(app).post('/api/ads/intent').set(auth).send({ purpose: 'revive', ref: 'x' });
   expect(res.status).toBe(201);
