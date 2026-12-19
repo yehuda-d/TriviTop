@@ -39,6 +39,8 @@ export type FinishResponse = {
   correct: number; total: number; stars: number; prevStars: number;
   diamondsEarned: number; xpEarned: number; user: User; interstitial?: boolean;
   mode?: 'path' | 'free' | 'master' | 'daily'; levelId?: number | null; failed?: boolean; masterPassed?: boolean;
+  /** Set after a passed (or master) level: the following level, now unlocked. */
+  nextLevelId?: number | null;
   bestStreak?: number; topicBest?: number; newRecord?: boolean; reverse?: boolean;
   daily?: DailyOutcome;
 };

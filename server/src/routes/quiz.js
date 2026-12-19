@@ -387,6 +387,14 @@ router.post('/:id/finish', async (req, res) => {
       // Streak rewards were paid as they happened; only report them.
       reward = { diamonds: session.earned_diamonds, xp: session.earned_xp };
     }
+    // "Next level" button: once this level is passed (a master run implies it), the following one is unlocked.
+    let nextLevelId = null;
+    if ((session.mode === 'path' && !failed) || session.mode === 'master') {
+      const { rows: [next] } = await client.query(
+        `SELECT n.id FROM path_levels c JOIN path_levels n ON (n.world, n.idx) > (c.world, c.idx)
+         WHERE c.id = $1 ORDER BY n.world, n.idx LIMIT 1`, [session.level_id]);
+      nextLevelId = next ? next.id : null;
+    }
     if (!endless && reward.diamonds > 0) await applyDiamonds(client, req.user.id, reward.diamonds, 'quiz', session.id);
     const { rows: [before] } = await client.query(
       `SELECT u.no_ads, u.quizzes_since_ad, u.last_interstitial_at, u.double_xp_until > now() AS double_xp,
@@ -410,6 +418,7 @@ router.post('/:id/finish', async (req, res) => {
       interstitial,
       user: publicUser(user),
       ...(daily ? { daily } : {}),
+      ...(session.mode === 'path' || session.mode === 'master' ? { nextLevelId } : {}),
     };
     if (endless) {
       const { rows: [b] } = await client.query(

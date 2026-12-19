@@ -42,6 +42,16 @@ test('network failure becomes ApiError with Hebrew message', async () => {
   expect(global.fetch).toHaveBeenCalledTimes(2); // GET retried once
 });
 
+test('429 rate_limited becomes a Hebrew "too many requests" message', async () => {
+  store.set('trivitop_token', 'tok-1');
+  (global.fetch as jest.Mock).mockImplementation(() => json(429, { error: 'rate_limited' }));
+  const err = await api.getMe().catch(e => e);
+  expect(err).toBeInstanceOf(ApiError);
+  expect(err.status).toBe(429);
+  expect(err.code).toBe('rate_limited');
+  expect(err.userMessage).toBe('יותר מדי פעולות בזמן קצר – חכה רגע ונסה שוב');
+});
+
 test('401 triggers one re-signup and a successful retry', async () => {
   store.set('trivitop_token', 'stale');
   (global.fetch as jest.Mock)

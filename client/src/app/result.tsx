@@ -45,18 +45,21 @@ export default function ResultScreen() {
 
   if (!entry || !result) return null;
 
-  const startMaster = async () => {
-    if (!result.levelId) return;
+  // Starts another path quiz (the master of this level, or the next level) in place of this screen.
+  const startLevel = async (body: { mode: 'path' | 'master'; levelId: number }) => {
     setBusy(true);
     setError(null);
     try {
       if (result.interstitial) await showInterstitial();
-      await startQuizAndGo({ mode: 'master', levelId: result.levelId }, true);
+      await startQuizAndGo(body, true);
     } catch (e) {
       setError(e instanceof ApiError ? e.userMessage : strings.errorGeneric);
       setBusy(false);
     }
   };
+  const startMaster = () => { if (result.levelId) void startLevel({ mode: 'master', levelId: result.levelId }); };
+  const nextLevelId = result.nextLevelId;
+  const startNext = () => { if (nextLevelId) void startLevel({ mode: 'path', levelId: nextLevelId }); };
   const daily = result.mode === 'daily' ? result.daily : undefined;
   const headline = daily ? strings.dailyHeadline[daily.tier] : result.mode === 'master'
     ? (result.masterPassed ? strings.masterPassed : strings.masterFailed)
@@ -118,6 +121,7 @@ export default function ResultScreen() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.buttons}>
         <GoldButton variant="outline" title={strings.shareResult} onPress={() => shareView(cardRef, shareText)} />
+        {toPath && nextLevelId ? <GoldButton title={strings.nextLevel} onPress={startNext} disabled={busy} /> : null}
         <GoldButton
           title={toPath ? strings.toPath : strings.toHome}
           onPress={async () => { if (result.interstitial) await showInterstitial(); router.dismissTo(toPath ? '/path' : '/'); }}
