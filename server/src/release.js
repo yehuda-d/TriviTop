@@ -3,6 +3,6 @@
 // on boot the server pushes the message once to every device on an older build,
 // and the app shows an "update available" prompt to players on older builds.
 module.exports = {
-  versionCode: 7,
-  message: 'גרסה חדשה של טריוויטופ זמינה! עדכנו כדי ליהנות מהחידושים.',
+  versionCode: 8,
+  message: 'גרסה חדשה של טריוויטופ זמינה! עכשיו אפשר לעבור ישר לשלב הבא. עדכנו כדי ליהנות מהחידושים.',
 };
