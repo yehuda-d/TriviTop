@@ -54,7 +54,7 @@ test('verify prompt carries each question\'s source and the source-only rule', (
   expect(buildVerifyPrompt({ topicName: 'שירים', questions: [q('א?', 'ב1')] })).not.toContain('מקור');
 });
 
-test('wiki topic: verifier gets Wikipedia context; lyric questions are saved inactive for review', async () => {
+test('wiki topic: verifier gets Wikipedia context; checked lyric questions are saved inactive for review', async () => {
   await pool.query("UPDATE topics SET verify_source = 'wiki' WHERE slug = 'music'");
   const fact = q('מי הלחין את "בלדה לחובש"?', 'אפי נצר', ['יאיר רוזנבלום', 'משה וילנסקי', 'נחום היימן']);
   const lyric = q('השלם: אין לי ארץ...', 'אחרת', ['קטנה', 'טובה', 'שלי']);
@@ -62,7 +62,8 @@ test('wiki topic: verifier gets Wikipedia context; lyric questions are saved ina
   const provider = createFakeProvider([[fact, lyric]]);
   provider.verify = async ({ questions, contexts }) => { seen.push(contexts); return questions.map(() => true); };
   const wiki = async (question) => `הקשר ל-${question.correct_answer}`;
-  const r = await runGeneration({ provider, topicSlug: 'music', difficulty: 1, count: 2, batchSize: 2, delayMs: 0, wiki });
+  const wikisource = async () => 'confirmed';
+  const r = await runGeneration({ provider, topicSlug: 'music', difficulty: 1, count: 2, batchSize: 2, delayMs: 0, wiki, wikisource });
   expect(r).toMatchObject({ inserted: 2, rejected: 0, pending: 1 });
   expect(seen).toEqual([['הקשר ל-אפי נצר']]);
   const { rows } = await pool.query('SELECT correct_answer, is_active, needs_review FROM questions ORDER BY id');

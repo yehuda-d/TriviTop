@@ -94,6 +94,26 @@ function buildVerifyPrompt({ topicName, questions, contexts }) {
   ].filter(l => l !== null).join('\n');
 }
 
+const COMPLETE_SCHEMA = {
+  type: Type.ARRAY,
+  items: {
+    type: Type.OBJECT,
+    properties: { index: { type: Type.INTEGER }, continuation: { type: Type.STRING } },
+    required: ['index', 'continuation'],
+  },
+};
+
+// Blind lyric check: only the start of each line (and the song title, when known), never the marked answer.
+function buildCompletePrompt({ items }) {
+  return [
+    'לפניך תחילות של שורות משירים עבריים.',
+    'לכל אחת כתוב את ההמשך הישיר והמדויק שלה לפי מילות השיר המקורי: רק המילים שבאות מיד אחריה, עד סוף השורה.',
+    'בלי ניקוד. אם אינך יודע בוודאות את המילים המדויקות, החזר continuation ריק. אל תנחש ואל תמציא.',
+    '',
+    ...items.map((it, i) => `#${i}: ${it.title ? `(מתוך "${it.title}") ` : ''}${it.stem}...`),
+  ].join('\n');
+}
+
 function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = modelsFromEnv(), client, retry = DEFAULT_RETRY } = {}) {
   if (!apiKey) throw new Error('GEMINI_API_KEY is not set');
   const ai = client || new GoogleGenAI({ apiKey });
@@ -102,13 +122,18 @@ function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = mo
   const dead = new Set();
   // Start from the model that answered last time, instead of re-trying busy ones on every batch.
   let preferred = 0;
+  // The model that answered the last call (the blind lyric check skips the model that wrote the question).
+  let lastModel = null;
 
-  async function callJson(contents, responseSchema, temperature) {
+  // skip: models not to use for this call (they stay usable for later calls).
+  async function callJson(contents, responseSchema, temperature, skip = []) {
     let lastErr;
+    let tried = false;
     for (let i = 0; i < models.length; i++) {
       const index = (preferred + i) % models.length;
       const model = models[index];
-      if (dead.has(model)) continue;
+      if (dead.has(model) || skip.includes(model)) continue;
+      tried = true;
       try {
         const response = await withRetry(() => ai.models.generateContent({
           model,
@@ -116,7 +141,8 @@ function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = mo
           config: { responseMimeType: 'application/json', responseSchema, temperature },
         }), retry);
         const parsed = JSON.parse(response.text);
-        preferred = index;
+        if (!skip.length) preferred = index;
+        lastModel = model;
         return parsed;
       } catch (err) {
         lastErr = err;
@@ -128,10 +154,11 @@ function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = mo
       }
     }
     if (models.every(m => dead.has(m))) throw new QuotaExhaustedError();
-    throw lastErr;
+    throw lastErr || new Error(tried ? 'no model answered' : 'no other model available');
   }
   return {
     name: `gemini:${models.join(',')}`,
+    get lastModel() { return lastModel; },
     async generate(args) {
       const items = await callJson(buildPrompt(args), RESPONSE_SCHEMA, 0.9);
       return items.map(item => ({ ...item, difficulty: args.difficulty }));
@@ -141,7 +168,13 @@ function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = mo
       const ok = new Map(verdicts.map(v => [v.index, v.ok === true]));
       return args.questions.map((_, i) => ok.get(i) === true);
     },
+    // items: [{ stem, title }] → { completions: one string per item ('' = the model does not know), model }.
+    async complete({ items, skipModels = [] }) {
+      const out = await callJson(buildCompletePrompt({ items }), COMPLETE_SCHEMA, 0, skipModels);
+      const byIndex = new Map(out.map(o => [o.index, typeof o.continuation === 'string' ? o.continuation : '']));
+      return { completions: items.map((_, i) => byIndex.get(i) || ''), model: lastModel };
+    },
   };
 }
 
-module.exports = { createGeminiProvider, buildPrompt, buildVerifyPrompt, DEFAULT_MODELS };
+module.exports = { createGeminiProvider, buildPrompt, buildVerifyPrompt, buildCompletePrompt, DEFAULT_MODELS };

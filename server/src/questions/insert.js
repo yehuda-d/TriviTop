@@ -40,11 +40,11 @@ async function insertQuestions(rows) {
       if (near.rows.length) { skipped++; continue; }
     }
     const res = await pool.query(
-      `INSERT INTO questions (topic_id, language, difficulty, text, correct_answer, wrong_answers, explanation, image_url, source, text_hash, is_active, needs_review)
-       VALUES ($1, 'he', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO questions (topic_id, language, difficulty, text, correct_answer, wrong_answers, explanation, image_url, source, text_hash, is_active, needs_review, review_note)
+       VALUES ($1, 'he', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT (text_hash) DO NOTHING`,
       [topicId, q.difficulty, q.text, q.correct_answer, JSON.stringify(q.wrong_answers), q.explanation || null,
-        q.image_url || null, q.source, hashFor(q), !q.needs_review, !!q.needs_review]
+        q.image_url || null, q.source, hashFor(q), !q.needs_review, !!q.needs_review, q.review_note || null]
     );
     if (res.rowCount) inserted++; else skipped++;
   }

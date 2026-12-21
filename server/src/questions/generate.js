@@ -3,6 +3,7 @@ const { validateRawQuestion } = require('./validate');
 const { insertQuestions } = require('./insert');
 const { QuotaExhaustedError } = require('./retry');
 const { createWikiClient, isLyricQuestion } = require('./wiki');
+const { createWikisourceClient, checkLyrics } = require('./lyrics');
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -20,8 +21,8 @@ async function verifyBatch(provider, topicName, questions, log, label, contexts)
   }
 }
 
-// wiki: question → Wikipedia context (tests pass a fake one).
-async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log, wiki }) {
+// wiki: question → Wikipedia context; wikisource: lyric question → verdict (tests pass fakes).
+async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log, wiki, wikisource }) {
   const { rows: [topic] } = await pool.query('SELECT id, COALESCE(prompt_name, name_he) AS name_he, verify_source FROM topics WHERE slug = $1', [topicSlug]);
   if (!topic) throw new Error(`Unknown topic: ${topicSlug}`);
   const totals = { inserted: 0, skipped: 0, invalid: 0, rejected: 0 };
@@ -38,20 +39,26 @@ async function runGeneration({ provider, topicSlug, difficulty, count, batchSize
       log(`[${topicSlug}/${difficulty}] batch failed: ${err.message}`);
       continue;
     }
+    const generatorModel = provider.lastModel;
     const valid = [];
     for (const q of raw) {
       const v = validateRawQuestion({ ...q, difficulty });
       if (v.ok) valid.push({ ...v.value, topic_slug: topicSlug, source: 'llm' });
       else totals.invalid++;
     }
-    // Wikipedia-checked topics: each question must be backed by Wikipedia; lyric questions (Wikipedia has
-    // no lyrics) are saved inactive for manual review instead.
+    // Wikipedia-checked topics: each question must be backed by Wikipedia. Lyric questions (Wikipedia has no
+    // lyrics) must pass the Wikisource or blind check instead, and are then saved inactive for manual review.
     let toVerify = valid;
     let pending = [];
     let contexts;
     if (topic.verify_source === 'wiki') {
       wiki = wiki || createWikiClient();
-      pending = valid.filter(isLyricQuestion).map(q => ({ ...q, needs_review: true }));
+      wikisource = wikisource || createWikisourceClient();
+      const lyric = await checkLyrics({
+        provider, questions: valid.filter(isLyricQuestion), wikisource, generatorModel, log, label: `${topicSlug}/${difficulty}`,
+      });
+      pending = lyric.passed;
+      totals.rejected += lyric.rejected;
       toVerify = valid.filter(q => !isLyricQuestion(q));
       contexts = [];
       for (const q of toVerify) contexts.push(await wiki(q));
