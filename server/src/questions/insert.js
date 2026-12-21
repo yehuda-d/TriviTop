@@ -21,7 +21,7 @@ function hashFor(q) {
   return textHash(q.text, q.image_url, answers);
 }
 
-// rows: validated questions plus { topic_slug, source }
+// rows: validated questions plus { topic_slug, source }; needs_review rows are saved inactive until checked by hand.
 async function insertQuestions(rows) {
   const topicCache = new Map();
   let inserted = 0;
@@ -40,11 +40,11 @@ async function insertQuestions(rows) {
       if (near.rows.length) { skipped++; continue; }
     }
     const res = await pool.query(
-      `INSERT INTO questions (topic_id, language, difficulty, text, correct_answer, wrong_answers, explanation, image_url, source, text_hash)
-       VALUES ($1, 'he', $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO questions (topic_id, language, difficulty, text, correct_answer, wrong_answers, explanation, image_url, source, text_hash, is_active, needs_review)
+       VALUES ($1, 'he', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (text_hash) DO NOTHING`,
       [topicId, q.difficulty, q.text, q.correct_answer, JSON.stringify(q.wrong_answers), q.explanation || null,
-        q.image_url || null, q.source, hashFor(q)]
+        q.image_url || null, q.source, hashFor(q), !q.needs_review, !!q.needs_review]
     );
     if (res.rowCount) inserted++; else skipped++;
   }

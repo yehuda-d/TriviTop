@@ -69,15 +69,20 @@ const VERIFY_SCHEMA = {
   },
 };
 
-function buildVerifyPrompt({ topicName, questions }) {
+// contexts (optional, one per question): source text (e.g. Wikipedia extracts) that must back the answer.
+function buildVerifyPrompt({ topicName, questions, contexts }) {
   const list = questions.map((q, i) => [
     `#${i}: ${q.text}`,
     `תשובה מסומנת כנכונה: ${q.correct_answer}`,
     `תשובות שגויות: ${q.wrong_answers.map(w => w.text).join(' | ')}`,
-  ].join('\n')).join('\n\n');
+    contexts ? `מקור:\n${contexts[i] || '(לא נמצא מקור)'}` : '',
+  ].filter(Boolean).join('\n')).join('\n\n');
   return [
     `אתה בודק עובדות קפדן לשאלות טריוויה בעברית בנושא "${topicName}".`,
     'לכל שאלה החזר ok=true רק אם כל התנאים מתקיימים:',
+    contexts
+      ? '- המקור שמצורף לשאלה מאשר במפורש שהתשובה המסומנת נכונה. אם המקור לא מזכיר את העובדה, או שאין מקור – ok=false, גם אם נראה לך שהתשובה נכונה.'
+      : null,
     '- התשובה המסומנת כנכונה אכן נכונה עובדתית.',
     '- אף אחת מהתשובות השגויות אינה נכונה גם היא (יש בדיוק תשובה נכונה אחת).',
     '- השאלה ברורה, חד-משמעית, ולא תלויה בזמן ("כיום", שיאים, בעלי תפקיד נוכחיים).',
@@ -86,7 +91,7 @@ function buildVerifyPrompt({ topicName, questions }) {
     'אם יש ספק — ok=false וכתוב reason קצר.',
     '',
     list,
-  ].join('\n');
+  ].filter(l => l !== null).join('\n');
 }
 
 function createGeminiProvider({ apiKey = process.env.GEMINI_API_KEY, models = modelsFromEnv(), client, retry = DEFAULT_RETRY } = {}) {
