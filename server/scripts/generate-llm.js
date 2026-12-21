@@ -26,7 +26,7 @@ async function runJobs(provider, jobs, deadline) {
     if (Date.now() > deadline) break;
     const r = await runGeneration({ provider, ...job });
     inserted += r.inserted;
-    console.log(`${job.topicSlug}/${job.difficulty}: inserted=${r.inserted} skipped=${r.skipped} invalid=${r.invalid} rejected=${r.rejected}`);
+    console.log(`${job.topicSlug}/${job.difficulty}: inserted=${r.inserted} skipped=${r.skipped} invalid=${r.invalid} rejected=${r.rejected}${r.pending ? ` pending_review=${r.pending}` : ""}`);
   }
   return inserted;
 }

@@ -2,15 +2,16 @@ const pool = require('../db');
 const { validateRawQuestion } = require('./validate');
 const { insertQuestions } = require('./insert');
 const { QuotaExhaustedError } = require('./retry');
+const { createWikiClient, isLyricQuestion } = require('./wiki');
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // Second pass: the provider re-checks each question (single correct answer, factual, natural Hebrew).
 // If verification itself fails, nothing from the batch is inserted.
-async function verifyBatch(provider, topicName, questions, log, label) {
+async function verifyBatch(provider, topicName, questions, log, label, contexts) {
   if (!provider.verify || !questions.length) return questions;
   try {
-    const verdicts = await provider.verify({ topicName, questions });
+    const verdicts = await provider.verify({ topicName, questions, ...(contexts ? { contexts } : {}) });
     return questions.filter((_, i) => verdicts[i] === true);
   } catch (err) {
     if (err instanceof QuotaExhaustedError) throw err;
@@ -19,8 +20,9 @@ async function verifyBatch(provider, topicName, questions, log, label) {
   }
 }
 
-async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log }) {
-  const { rows: [topic] } = await pool.query('SELECT id, COALESCE(prompt_name, name_he) AS name_he FROM topics WHERE slug = $1', [topicSlug]);
+// wiki: question → Wikipedia context (tests pass a fake one).
+async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log, wiki }) {
+  const { rows: [topic] } = await pool.query('SELECT id, COALESCE(prompt_name, name_he) AS name_he, verify_source FROM topics WHERE slug = $1', [topicSlug]);
   if (!topic) throw new Error(`Unknown topic: ${topicSlug}`);
   const totals = { inserted: 0, skipped: 0, invalid: 0, rejected: 0 };
   for (let done = 0; done < count; done += batchSize) {
@@ -42,9 +44,22 @@ async function runGeneration({ provider, topicSlug, difficulty, count, batchSize
       if (v.ok) valid.push({ ...v.value, topic_slug: topicSlug, source: 'llm' });
       else totals.invalid++;
     }
-    const verified = await verifyBatch(provider, topic.name_he, valid, log, `${topicSlug}/${difficulty}`);
-    totals.rejected += valid.length - verified.length;
-    const r = await insertQuestions(verified);
+    // Wikipedia-checked topics: each question must be backed by Wikipedia; lyric questions (Wikipedia has
+    // no lyrics) are saved inactive for manual review instead.
+    let toVerify = valid;
+    let pending = [];
+    let contexts;
+    if (topic.verify_source === 'wiki') {
+      wiki = wiki || createWikiClient();
+      pending = valid.filter(isLyricQuestion).map(q => ({ ...q, needs_review: true }));
+      toVerify = valid.filter(q => !isLyricQuestion(q));
+      contexts = [];
+      for (const q of toVerify) contexts.push(await wiki(q));
+    }
+    const verified = await verifyBatch(provider, topic.name_he, toVerify, log, `${topicSlug}/${difficulty}`, contexts);
+    totals.rejected += toVerify.length - verified.length;
+    if (pending.length) totals.pending = (totals.pending || 0) + pending.length;
+    const r = await insertQuestions([...verified, ...pending]);
     totals.inserted += r.inserted;
     totals.skipped += r.skipped;
   }
