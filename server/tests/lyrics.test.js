@@ -35,6 +35,12 @@ test('completionMatches: same words ignoring niqqud, punctuation, a leading ו a
   expect(completionMatches('הנה הם באים ימים של', 'שקט', 'אור')).toBe(false);
   expect(completionMatches('הנה הם באים ימים של', 'שקט', '')).toBe(false);
   expect(completionMatches('פתאום קם אדם בבוקר', 'ומרגיש כי הוא עם ומתחיל ללכת', 'ומרגיש')).toBe(false);
+  // Spelling variants with a doubled ו or י.
+  expect(completionMatches('קום והתהלך בארץ', 'וודאי תפגוש בדרך', 'ודאי תפגוש בדרך שוב')).toBe(true);
+  // The answer repeats the last word of the start of the line.
+  expect(completionMatches('רואים רחוק, רואים', 'רואים שקוף', 'שקוף')).toBe(true);
+  expect(completionMatches('רואים רחוק, רואים', 'שקוף', 'רואים שקוף')).toBe(true);
+  expect(completionMatches('רואים רחוק, רואים', 'רואים שקוף', 'רחוק')).toBe(false);
 });
 
 test('sourceVerdict: confirmed, contradicted or unknown against a source text', () => {
@@ -100,7 +106,34 @@ test('checkLyrics: Wikisource decides when it knows the line; otherwise two othe
     ['ויהיה גם מחר', true, 'שני מודלים השלימו את השורה בדיוק כך'],
   ]);
   // The generator model is never asked, and the second check uses a different model from the first.
-  expect(provider.calls).toEqual([['m3'], ['m3', 'm1']]);
+  // m2 was unsure about the invented line, so a third model was looked for (none left).
+  expect(provider.calls).toEqual([['m3'], ['m3', 'm1'], ['m3', 'm1', 'm2']]);
+});
+
+test('checkLyrics: an unsure model is replaced by the next one; a different completion rejects at once', async () => {
+  const unsure = q("השלם: 'פתאום קם אדם בבוקר...'", 'ומרגיש כי הוא עם ומתחיל ללכת');
+  const differs = q("השלם: 'פרח נתתי לנורית...'", 'פרח קטן וכחול');
+  const unknown = async () => 'unknown';
+  const provider = blindProvider({
+    m1: { 'פתאום קם אדם בבוקר': '', 'פרח נתתי לנורית': 'תפוח נתנה לי נורית' },
+    m2: { 'פתאום קם אדם בבוקר': 'ומרגיש כי הוא עם ומתחיל ללכת', 'פרח נתתי לנורית': 'פרח קטן וכחול' },
+    m3: { 'פתאום קם אדם בבוקר': 'ומרגיש כי הוא עם' },
+  });
+  const asked = [];
+  const orig = provider.complete;
+  provider.complete = async (a) => { asked.push(a.items.map(i => i.stem)); return orig(a); };
+  const r = await checkLyrics({ provider, questions: [unsure, differs], wikisource: unknown });
+  expect(r.passed.map(p => p.correct_answer)).toEqual(['ומרגיש כי הוא עם ומתחיל ללכת']);
+  expect(r.rejected).toBe(1);
+  expect(asked).toEqual([['פתאום קם אדם בבוקר', 'פרח נתתי לנורית'], ['פתאום קם אדם בבוקר'], ['פתאום קם אדם בבוקר']]);
+});
+
+test('checkLyrics: two unsure models leave no way to reach two matches, so the third is not asked', async () => {
+  const x = q("השלם: 'אתמול היה טוב...'", 'ויהיה גם מחר');
+  const provider = blindProvider({ m1: {}, m2: {}, m3: { 'אתמול היה טוב': 'ויהיה גם מחר' } });
+  const r = await checkLyrics({ provider, questions: [x], wikisource: async () => 'unknown' });
+  expect(r).toEqual({ passed: [], rejected: 1 });
+  expect(provider.calls).toEqual([[], ['m1']]);
 });
 
 test('checkLyrics: no second model available → rejected; quota exhaustion stops the run', async () => {

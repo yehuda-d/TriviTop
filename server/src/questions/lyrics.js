@@ -3,8 +3,9 @@
 // reaches manual review:
 //   1. Hebrew Wikisource has the text (public-domain poems: Bialik, Rachel, ...) and the answer follows the
 //      line there. If Wikisource has the line with a different continuation, the question is rejected.
-//   2. Otherwise, a blind check: two other models get only the start of the line and must complete it
-//      themselves. Both must give the marked answer. A made-up line is almost never completed the same way twice.
+//   2. Otherwise, a blind check: other models get only the start of the line and must complete it themselves.
+//      Two of them must give the marked answer. A model that is unsure answers with an empty string; then one more
+//      model is asked in its place. A made-up line is almost never completed the same way twice.
 const { createWikimediaFetcher } = require('./wikimedia');
 const { QuotaExhaustedError } = require('./retry');
 
@@ -15,16 +16,27 @@ const NIQQUD = /[\u0591-\u05C7]/g;
 const stripNiqqud = (s) => String(s || '').replace(NIQQUD, '');
 
 // Words only: no niqqud, punctuation, quotes or line breaks.
-function words(s) {
+function rawWords(s) {
   return stripNiqqud(s)
     .replace(/[^\u05D0-\u05EAa-zA-Z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
 }
+// For comparing: a doubled ו or י is written single, so spelling variants such as וודאי / ודאי are equal.
+const words = (s) => rawWords(s).map(w => w.replace(/וו/g, 'ו').replace(/יי/g, 'י'));
 
 // A leading ו ("and") is often added or dropped when a line is quoted: ignore it on the first word.
 const dropVav = (ws) => (ws.length && ws[0].length > 1 && ws[0][0] === 'ו' ? [ws[0].slice(1), ...ws.slice(1)] : ws);
 const startsWith = (ws, prefix) => prefix.every((w, i) => ws[i] === w);
+
+// Drops words at the start of ws that repeat the end of the stem ('רואים רחוק, רואים' + 'רואים שקוף' → 'שקוף').
+// Keeps ws whole if nothing would be left.
+function dropOverlap(stemWords, ws) {
+  for (let k = Math.min(stemWords.length, ws.length - 1); k > 0; k--) {
+    if (startsWith(ws, stemWords.slice(-k))) return ws.slice(k);
+  }
+  return ws;
+}
 
 // The quoted start of the line, e.g. השלם את השורה מתוך "שיר העמק": 'מה, מה לילה מליל...' → 'מה מה לילה מליל'.
 // The song title (in double quotes before the colon) is optional.
@@ -45,11 +57,11 @@ function lyricParts(q) {
 // Does a completion (from a model) give the marked answer? The model may repeat the start of the line or go on
 // past the answer; a shorter completion counts only if it covers most of a long answer.
 function completionMatches(stem, expected, got) {
-  const e = dropVav(words(expected));
-  let g = words(got);
   const s = words(stem);
+  const e = dropVav(dropOverlap(s, words(expected)));
+  let g = words(got);
   if (s.length && startsWith(g, s)) g = g.slice(s.length);
-  g = dropVav(g);
+  g = dropVav(dropOverlap(s, g));
   if (!e.length || !g.length) return false;
   if (startsWith(g, e)) return true;
   return e.length >= 3 && g.length >= Math.ceil(e.length * 0.6) && startsWith(e, g);
@@ -79,7 +91,7 @@ function createWikisourceClient({ fetchFn, minIntervalMs, wait } = {}) {
     if (!parts) return 'unknown';
     try {
       // Search ignores niqqud; the first 6 words as an exact phrase.
-      const phrase = words(parts.stem).slice(0, 6).join(' ');
+      const phrase = rawWords(parts.stem).slice(0, 6).join(' ');
       const found = await getJson({ action: 'query', list: 'search', srsearch: `"${phrase}"`, srlimit: String(SEARCH_RESULTS) });
       let verdict = 'unknown';
       for (const { title } of found.query?.search || []) {
@@ -98,6 +110,9 @@ function createWikisourceClient({ fetchFn, minIntervalMs, wait } = {}) {
 
 const NOTE_SOURCE = 'אושר מול ויקיטקסט';
 const NOTE_BLIND = 'שני מודלים השלימו את השורה בדיוק כך';
+const BLIND_MATCHES = 2;
+const BLIND_MAX_MODELS = 3;
+const blank = (s) => !words(s).length;
 
 // Runs the checks on a batch of lyric questions. Returns { passed, rejected }: passed questions carry a
 // review_note and still go to manual review (needs_review). generatorModel is skipped in the blind check.
@@ -116,24 +131,36 @@ async function checkLyrics({ provider, questions, wikisource, generatorModel, lo
   if (!blind.length) return { passed, rejected };
   if (!provider.complete) return { passed, rejected: rejected + blind.length };
 
-  const items = blind.map(b => b.parts);
-  const answers = [];
+  // Each round asks a model that has not been asked yet, about the questions still open. A question passes at
+  // BLIND_MATCHES matching completions and is rejected as soon as a model gives a different completion; an
+  // empty completion (unsure) just leaves it open for the next model.
+  const state = blind.map(() => ({ matches: 0, failed: false }));
+  const open = () => blind.map((b, i) => i).filter(i => !state[i].failed && state[i].matches < BLIND_MATCHES);
   const skip = generatorModel ? [generatorModel] : [];
-  try {
-    for (let round = 0; round < 2; round++) {
-      const { completions, model } = await provider.complete({ items, skipModels: skip });
-      answers.push(completions);
-      skip.push(model);
+  for (let round = 0; round < BLIND_MAX_MODELS; round++) {
+    const ids = open();
+    // Not enough models left for a question to reach BLIND_MATCHES: stop asking about it.
+    const reachable = ids.filter(i => state[i].matches + (BLIND_MAX_MODELS - round) >= BLIND_MATCHES);
+    if (!reachable.length) break;
+    let result;
+    try {
+      result = await provider.complete({ items: reachable.map(i => blind[i].parts), skipModels: skip });
+    } catch (err) {
+      if (err instanceof QuotaExhaustedError) throw err;
+      log(`[${label}] blind lyric check failed: ${err.message}`);
+      break;
     }
-  } catch (err) {
-    if (err instanceof QuotaExhaustedError) throw err;
-    log(`[${label}] blind lyric check failed: ${err.message}`);
-    return { passed, rejected: rejected + blind.length };
+    skip.push(result.model);
+    reachable.forEach((i, j) => {
+      const got = result.completions[j] || '';
+      if (blank(got)) return;
+      if (completionMatches(blind[i].parts.stem, blind[i].q.correct_answer, got)) state[i].matches++;
+      else state[i].failed = true;
+    });
   }
-  blind.forEach(({ q, parts }, i) => {
-    if (answers.every(a => completionMatches(parts.stem, q.correct_answer, a[i] || ''))) {
-      passed.push({ ...q, needs_review: true, review_note: NOTE_BLIND });
-    } else rejected++;
+  blind.forEach(({ q }, i) => {
+    if (state[i].matches >= BLIND_MATCHES) passed.push({ ...q, needs_review: true, review_note: NOTE_BLIND });
+    else rejected++;
   });
   return { passed, rejected };
 }
