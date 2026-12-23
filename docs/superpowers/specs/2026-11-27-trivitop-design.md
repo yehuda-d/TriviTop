@@ -427,6 +427,6 @@
   - Hard: old songs, or poems that were set to music.
 - **Lyric checks** (`src/questions/lyrics.js`): a lyric question is rejected unless it passes one of these:
   1. **Hebrew Wikisource** (public-domain poems) has the line followed by the answer. If Wikisource has the line with a different continuation, the question is rejected.
-  2. **Blind check:** two other Gemini models (never the one that wrote the question) get only the start of the line, and both must complete it with the marked answer.
+  2. **Blind check:** other Gemini models (never the one that wrote the question) get only the start of the line and complete it themselves. Two must give the marked answer. A model that is unsure answers empty, and the next model is asked in its place (up to three models). A different completion rejects the question at once. The comparison ignores niqqud, punctuation, a leading ו, doubled ו/י spelling, and a word repeated from the end of the line start.
 - **Manual approval:** questions that pass are still saved inactive (`needs_review`), with `review_note` saying which check passed. They go live only after the user approves them by hand.
 - Hebrew question text is stored without niqqud.
