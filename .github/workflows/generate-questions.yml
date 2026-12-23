@@ -12,6 +12,9 @@ on:
       topic:
         description: Single topic slug instead of fill mode (optional)
         default: ""
+      difficulty:
+        description: With a topic, only this difficulty (1-3; empty = all three)
+        default: ""
   schedule:
     - cron: "0 1 * * *" # daily 01:00 UTC; free Gemini quotas reset every day
 
@@ -41,9 +44,10 @@ jobs:
           TARGET: ${{ github.event.inputs.target || '500' }}
           MAX: ${{ github.event.inputs.max || '20' }}
           TOPIC: ${{ github.event.inputs.topic }}
+          DIFFICULTY: ${{ github.event.inputs.difficulty }}
         run: |
           if [ -n "$TOPIC" ]; then
-            for d in 1 2 3; do node scripts/generate-llm.js --topic "$TOPIC" --difficulty $d --count "$MAX"; done
+            for d in ${DIFFICULTY:-1 2 3}; do node scripts/generate-llm.js --topic "$TOPIC" --difficulty $d --count "$MAX"; done
           else
             node scripts/generate-llm.js --fill --target "$TARGET" --max "$MAX" --minutes 330
           fi
