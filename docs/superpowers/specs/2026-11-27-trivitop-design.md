@@ -418,3 +418,15 @@
   - Tapping the push opens the Play Store page.
 - **App:** sends its build with the push token, and calls `GET /api/app/version` on launch. If Play has a newer build, it shows a "new version available" prompt with "update" and "later" buttons, once per launch.
 - Version 6 has no prompt and does not send its build. Those devices still get the push.
+
+## 22. Israeli songs: fact and lyric checks (2026-12-21)
+- **Facts:** topics with `verify_source = 'wiki'` (now only `israeli-songs`) send each question to the verifier with Hebrew Wikipedia intros (`src/questions/wiki.js`). The verifier approves only what the source states.
+- **Lyrics ("השלם את השורה"):** allowed at every difficulty. The prompt asks for `השלם את השורה מתוך "שם השיר": 'תחילת השורה...'`.
+  - Easy: the chorus of a very well-known song.
+  - Medium: a verse line.
+  - Hard: old songs, or poems that were set to music.
+- **Lyric checks** (`src/questions/lyrics.js`): a lyric question is rejected unless it passes one of these:
+  1. **Hebrew Wikisource** (public-domain poems) has the line followed by the answer. If Wikisource has the line with a different continuation, the question is rejected.
+  2. **Blind check:** other Gemini models (never the one that wrote the question) get only the start of the line and complete it themselves. Two must give the marked answer. A model that is unsure answers empty, and the next model is asked in its place (up to three models). A different completion rejects the question at once. The comparison ignores niqqud, punctuation, a leading ו, doubled ו/י spelling, and a word repeated from the end of the line start.
+- **Manual approval:** questions that pass are still saved inactive (`needs_review`), with `review_note` saying which check passed. They go live only after the user approves them by hand.
+- Hebrew question text is stored without niqqud.
