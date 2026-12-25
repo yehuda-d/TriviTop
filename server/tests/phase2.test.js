@@ -38,6 +38,21 @@ test('planFill tops each topic/difficulty up to the target, capped per job', () 
   ]);
 });
 
+test('planFill: waiting questions count toward the target; review-all topics keep at most MAX_WAITING waiting', () => {
+  const { MAX_WAITING } = require('../src/questions/fill');
+  const counts = [
+    { slug: 'songs', difficulty: 1, n: 70, waiting: 0, review_all: true },
+    { slug: 'songs', difficulty: 2, n: 70, waiting: MAX_WAITING - 5, review_all: true },
+    { slug: 'songs', difficulty: 3, n: 70, waiting: MAX_WAITING, review_all: true },
+    { slug: 'history', difficulty: 1, n: 100, waiting: 30, review_all: false },
+  ];
+  expect(planFill(counts, { target: 200, maxPerJob: 40 })).toEqual([
+    { topicSlug: 'songs', difficulty: 1, count: MAX_WAITING },
+    { topicSlug: 'songs', difficulty: 2, count: 5 },
+    { topicSlug: 'history', difficulty: 1, count: 40 },
+  ]);
+});
+
 test('getCounts covers every active non-flags topic and difficulty, counting active questions only', async () => {
   await seedQuestions('history', 2, 3);
   await pool.query("UPDATE questions SET is_active = false WHERE id = (SELECT min(id) FROM questions)");
@@ -46,6 +61,8 @@ test('getCounts covers every active non-flags topic and difficulty, counting act
   expect(counts).toHaveLength((19 + 12) * 3);
   expect(counts.some(c => c.slug === 'friends')).toBe(true);
   expect(counts.find(c => c.slug === 'history' && c.difficulty === 2).n).toBe(2);
+  await pool.query("UPDATE questions SET needs_review = true WHERE id = (SELECT min(id) FROM questions)");
+  expect((await getCounts(pool)).find(c => c.slug === 'history' && c.difficulty === 2)).toMatchObject({ n: 2, waiting: 1, review_all: false });
   expect(counts.some(c => c.slug === 'flags')).toBe(false);
 });
 
