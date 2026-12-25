@@ -1,7 +1,7 @@
 INSERT INTO config (key, value) VALUES
   ('start_diamonds', '100'),
   ('stars_thresholds', '[6,8,10]'),
-  ('path_diamonds_by_stars', '[0,5,10,20]'),
+  ('path_diamonds_by_stars', '[0,20,30,40]'),
   ('path_xp_per_correct', '10'),
   ('duel_entry', '20'),
   ('duel_win_coins', '40'),

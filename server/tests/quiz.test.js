@@ -53,12 +53,12 @@ test('answering: correct, duplicate and foreign question', async () => {
 test('finish gives stars and diamonds once, and is idempotent', async () => {
   const first = await playLevel(levels[0], 14);
   expect(first.status).toBe(200);
-  expect(first.body).toMatchObject({ correct: 14, total: 15, stars: 2, prevStars: 0, diamondsEarned: 10, xpEarned: 140 });
-  expect(first.body.user.diamonds).toBe(10);
+  expect(first.body).toMatchObject({ correct: 14, total: 15, stars: 2, prevStars: 0, diamondsEarned: 30, xpEarned: 140 });
+  expect(first.body.user.diamonds).toBe(30);
   const sessionId = (await pool.query('SELECT id FROM quiz_sessions ORDER BY started_at DESC LIMIT 1')).rows[0].id;
   const again = await request(app).post(`/api/quiz/${sessionId}/finish`).set(auth);
   expect(again.body).toEqual(first.body);
-  expect((await pool.query('SELECT diamonds FROM users WHERE id = $1', [user.id])).rows[0].diamonds).toBe(10);
+  expect((await pool.query('SELECT diamonds FROM users WHERE id = $1', [user.id])).rows[0].diamonds).toBe(30);
   expect((await request(app).post(`/api/quiz/${sessionId}/answer`).set(auth).send({ questionId: 1, answer: 'x' })).status).toBe(400);
 });
 
