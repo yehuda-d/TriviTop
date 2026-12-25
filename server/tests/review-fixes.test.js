@@ -36,7 +36,7 @@ test('concurrent first finishes of the same level pay the star reward once', asy
   }
   await Promise.all(sessions.map(id => request(app).post(`/api/quiz/${id}/finish`).set(auth)));
   const { rows: [u] } = await pool.query('SELECT diamonds FROM users WHERE id = $1', [user.id]);
-  expect(u.diamonds).toBe(20);
+  expect(u.diamonds).toBe(40);
 });
 
 test('flag image URL is opaque and served through the API', async () => {

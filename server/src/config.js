@@ -3,7 +3,7 @@ const pool = require('./db');
 const DEFAULTS = {
   start_diamonds: 100,
   stars_thresholds: [6, 8, 10],
-  path_diamonds_by_stars: [0, 5, 10, 20],
+  path_diamonds_by_stars: [0, 20, 30, 40],
   path_xp_per_correct: 10,
   free_batch: 10,
   free_more_when_left: 3,
