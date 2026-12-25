@@ -22,8 +22,10 @@ async function verifyBatch(provider, topicName, questions, log, label, contexts)
 }
 
 // wiki: question → Wikipedia context; wikisource: lyric question → verdict (tests pass fakes).
+const NOTE_REVIEW_ALL = 'עבר בדיקה אוטומטית, מחכה לבדיקה ידנית';
+
 async function runGeneration({ provider, topicSlug, difficulty, count, batchSize = 20, delayMs = 4000, log = console.log, wiki, wikisource }) {
-  const { rows: [topic] } = await pool.query('SELECT id, COALESCE(prompt_name, name_he) AS name_he, verify_source FROM topics WHERE slug = $1', [topicSlug]);
+  const { rows: [topic] } = await pool.query('SELECT id, COALESCE(prompt_name, name_he) AS name_he, verify_source, review_all FROM topics WHERE slug = $1', [topicSlug]);
   if (!topic) throw new Error(`Unknown topic: ${topicSlug}`);
   const totals = { inserted: 0, skipped: 0, invalid: 0, rejected: 0 };
   for (let done = 0; done < count; done += batchSize) {
@@ -63,8 +65,13 @@ async function runGeneration({ provider, topicSlug, difficulty, count, batchSize
       contexts = [];
       for (const q of toVerify) contexts.push(await wiki(q));
     }
-    const verified = await verifyBatch(provider, topic.name_he, toVerify, log, `${topicSlug}/${difficulty}`, contexts);
+    let verified = await verifyBatch(provider, topic.name_he, toVerify, log, `${topicSlug}/${difficulty}`, contexts);
     totals.rejected += toVerify.length - verified.length;
+    // review_all topics: checked questions still wait for manual review before they go live.
+    if (topic.review_all) {
+      pending = [...pending, ...verified.map(q => ({ ...q, needs_review: true, review_note: q.review_note || NOTE_REVIEW_ALL }))];
+      verified = [];
+    }
     if (pending.length) totals.pending = (totals.pending || 0) + pending.length;
     const r = await insertQuestions([...verified, ...pending]);
     totals.inserted += r.inserted;
