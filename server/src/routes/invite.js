@@ -1,10 +1,11 @@
 const { Router } = require('express');
+const { STORE_URL } = require('../services/release');
 
 const router = Router();
 const CODE_RE = /^[A-Z2-9]{6}$/;
 
 // Landing page for a shared duel link (https://<server>/invite/CODE). On Android, Chrome opens the app
-// straight into the room through an intent:// link; without the app it falls back here with a note.
+// straight into the room through an intent:// link; without the app it falls back here with a Google Play button.
 router.get('/:code', (req, res) => {
   const code = String(req.params.code).toUpperCase();
   if (!CODE_RE.test(code)) return res.status(404).send('Not found');
@@ -20,12 +21,15 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 main{padding:24px;max-width:420px}h1{font-size:28px;margin:0 0 12px}p{color:#cbd5e1;font-size:17px;line-height:1.5}
 a.btn{display:inline-block;margin-top:16px;padding:14px 28px;border-radius:14px;background:linear-gradient(#fbbf24,#d97706);color:#0b1f4d;font-weight:bold;font-size:19px;text-decoration:none}
 .code{font-size:26px;letter-spacing:4px;color:#fff;font-weight:bold}
+.hint{font-size:15px;margin-top:20px}
 </style></head><body><main>
 <h1>⚔️ הוזמנת לדו-קרב!</h1>
 <p>חבר מחכה לך בחדר בטריוויטופ. היכנס עכשיו – ההזמנה בתוקף רק כמה דקות.</p>
 <p class="code">${code}</p>
 ${noApp
-    ? '<p>נראה שהאפליקציה עדיין לא מותקנת אצלך. אחרי ההתקנה, פתח שוב את הקישור.</p>'
+    ? `<p>נראה שהאפליקציה עדיין לא מותקנת אצלך.</p>
+<a class="btn" href="${STORE_URL}">הורד מ-Google Play</a>
+<p class="hint">אחרי ההתקנה, חזור לכאן ופתח שוב את הקישור כדי להיכנס לחדר.</p>`
     : `<a class="btn" href="${intent}">פתח בטריוויטופ</a><script>location.href=${JSON.stringify(intent)}</script>`}
 </main></body></html>`);
 });

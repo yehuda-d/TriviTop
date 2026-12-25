@@ -65,3 +65,12 @@ test('invite landing page opens the app with the code; bad codes are 404', async
   expect((await request(app).get('/invite/AB2CD3?noapp=1')).text).not.toContain('<script>');
   expect((await request(app).get('/invite/<script>')).status).toBe(404);
 });
+
+test('invite landing page without the app links to Google Play', async () => {
+  const store = 'https://play.google.com/store/apps/details?id=com.trivitop.app';
+  const noApp = (await request(app).get('/invite/AB2CD3?noapp=1')).text;
+  expect(noApp).toContain(`href="${store}"`);
+  expect(noApp).toContain('הורד מ-Google Play');
+  // With the app, the page only opens it.
+  expect((await request(app).get('/invite/AB2CD3')).text).not.toContain(store);
+});
