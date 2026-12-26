@@ -431,4 +431,5 @@
 - **Manual approval:** questions that pass are still saved inactive (`needs_review`), with `review_note` saying which check passed. They go live only after the user approves them by hand.
 - Hebrew question text is stored without niqqud.
 - **Going live (2026-12-25, migration 022):** israeli-songs is active and takes path level 6 in every world (replacing code, which stays in free play). The hebrew topic stays inactive.
+- **Hebrew goes live (2026-12-26, migration 023):** hebrew is active and takes path level 19 in every world (replacing tech, which stays in free play). It is a review-all topic too.
 - **Review-all topics** (`topics.review_all`, set for israeli-songs and hebrew): every new generated question waits for manual review, even after the Wikipedia check. In the nightly fill, waiting questions count toward the target, and a review-all topic gets at most 20 waiting questions per difficulty (`MAX_WAITING` in `fill.js`).
