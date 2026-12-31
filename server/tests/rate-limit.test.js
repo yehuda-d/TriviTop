@@ -53,6 +53,17 @@ describe('rateLimit', () => {
     await request(app).get('/x').expect(200);
   });
 
+  it('skip lets matching requests through without counting them', async () => {
+    const app = express();
+    app.use(rateLimit({ windowMs: 60_000, max: 1, enabled: true, skip: (req) => req.path === '/free' }));
+    app.get('/x', (req, res) => res.json({ ok: true }));
+    app.get('/free', (req, res) => res.json({ ok: true }));
+    await request(app).get('/free').expect(200);
+    await request(app).get('/free').expect(200);
+    await request(app).get('/x').expect(200);
+    await request(app).get('/x').expect(429);
+  });
+
   it('clientIp prefers the Cloudflare header', () => {
     expect(clientIp({ get: () => '9.9.9.9', ip: '127.0.0.1' })).toBe('9.9.9.9');
     expect(clientIp({ get: () => undefined, ip: '127.0.0.1' })).toBe('127.0.0.1');

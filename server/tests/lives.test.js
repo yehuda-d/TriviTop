@@ -145,3 +145,25 @@ test('a rewarded-ad intent for revive is accepted', async () => {
   const res = await request(app).post('/api/ads/intent').set(auth).send({ purpose: 'revive', ref: 'x' });
   expect(res.status).toBe(201);
 });
+
+test('path and master refuse to finish before every question is answered (unless failed)', async () => {
+  const before = await diamonds();
+  const { s } = await play({ mode: 'path', levelId: levels[0] }, [true, true]);
+  const early = await finish(s.sessionId);
+  expect(early.status).toBe(400);
+  expect(early.body.error).toBe('not_finished');
+  expect(await diamonds()).toBe(before);
+  const { rows: [p] } = await pool.query('SELECT count(*)::int AS n FROM user_level_progress WHERE user_id = $1', [user.id]);
+  expect(p.n).toBe(0);
+
+  // The same session can still be played to the end and paid normally.
+  for (const q of s.questions.slice(2)) await answer(s.sessionId, q.id, await correctAnswer(q.id));
+  expect((await finish(s.sessionId)).body).toMatchObject({ stars: 3, diamondsEarned: 40 });
+
+  const { s: m } = await play({ mode: 'master', levelId: levels[0] }, []);
+  const mEarly = await finish(m.sessionId);
+  expect(mEarly.status).toBe(400);
+  expect(mEarly.body.error).toBe('not_finished');
+  const { rows: [lp] } = await pool.query('SELECT master_done FROM user_level_progress WHERE user_id = $1 AND level_id = $2', [user.id, levels[0]]);
+  expect(lp.master_done).toBe(false);
+});

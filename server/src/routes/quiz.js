@@ -340,6 +340,12 @@ router.post('/:id/finish', async (req, res) => {
     const session = await lockSession(client, req.params.id, req.user.id);
     if (!session) return { status: 404, body: { error: 'not_found' } };
     if (session.result) return { status: 200, body: session.result };
+    // Path and master pay stars/diamonds: the app finishes them only after the last answer or after
+    // losing all lives (give up), so an early finish is a direct API call trying to skip the questions.
+    if ((session.mode === 'path' || session.mode === 'master') && !session.failed
+      && session.question_ids.some(id => !session.answers[id])) {
+      return { status: 400, body: { error: 'not_finished' } };
+    }
 
     const endless = session.mode === 'free';
     const total = endless ? Object.keys(session.answers).length : session.question_ids.length;
