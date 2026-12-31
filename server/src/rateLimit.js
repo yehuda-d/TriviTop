@@ -20,14 +20,16 @@ function tokenOf(req) {
  * @param {number} opts.max       requests allowed per key per window
  * @param {'ip'|'token'} [opts.key]  'token' counts per player (falls back to IP without a token)
  * @param {boolean} [opts.enabled]   default: off under tests, so suites that create many users aren't throttled
+ * @param {(req) => boolean} [opts.skip]  requests it returns true for pass without being counted
  * @param {() => number} [opts.now]
  */
-function rateLimit({ windowMs, max, key = 'ip', enabled = process.env.NODE_ENV !== 'test', now = Date.now }) {
+function rateLimit({ windowMs, max, key = 'ip', enabled = process.env.NODE_ENV !== 'test', skip = () => false, now = Date.now }) {
   if (!enabled) return (req, res, next) => next();
   const hits = new Map(); // key -> { count, resetAt }
   let nextSweep = now() + windowMs;
 
   return (req, res, next) => {
+    if (skip(req)) return next();
     const t = now();
     if (t >= nextSweep) { // drop expired entries so the map doesn't grow forever
       for (const [k, v] of hits) if (v.resetAt <= t) hits.delete(k);
