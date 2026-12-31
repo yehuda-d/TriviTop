@@ -31,10 +31,15 @@ app.get('/health/db', async (req, res) => {
 // Rate limits (429 {error:'rate_limited'}). Generous for real players, tight enough to stop floods
 // that would spam guest accounts / reports or burn Neon compute. Per-IP limits are loose because
 // mobile carriers put many players behind one address (CGNAT).
+// Google's rewarded-ad callback (/api/ads/ssv) comes from a few Google addresses for all players, so an
+// IP or "per player" limit would refuse rewards for ads already watched. Question images carry no token,
+// so the per-player limit would count every player behind one carrier address together.
 const MINUTE = 60_000;
-app.use('/api', rateLimit({ windowMs: MINUTE, max: 1000 }));                 // per IP, everything
-app.use('/api', rateLimit({ windowMs: MINUTE, max: 120, key: 'token' }));    // per player, everything
-app.use('/api/auth/guest', rateLimit({ windowMs: 10 * MINUTE, max: 20 })); // new accounts per IP
+const isAdCallback = (req) => req.path === '/ads/ssv';
+const hasNoPlayer = (req) => isAdCallback(req) || req.path.startsWith('/images/');
+app.use('/api', rateLimit({ windowMs: MINUTE, max: 1000, skip: isAdCallback }));            // per IP, everything
+app.use('/api', rateLimit({ windowMs: MINUTE, max: 120, key: 'token', skip: hasNoPlayer })); // per player, everything
+app.use('/api/auth/guest', rateLimit({ windowMs: 10 * MINUTE, max: 200 })); // new accounts per IP (CGNAT: many installs share one)
 app.use(['/api/feedback', '/api/questions'], rateLimit({ windowMs: 60 * MINUTE, max: 20, key: 'token' })); // feedback + reports
 
 app.use('/', require('./routes/assetlinks'));
