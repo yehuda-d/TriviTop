@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { ApiError, api } from '@/api/client';
@@ -8,7 +8,7 @@ import { getGoogleIdToken } from '@/auth/google';
 import { linkGoogleAccount } from '@/auth/googleFlow';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
-import { SIGNIN_KEY, onSignInNudge, readTime, session, shouldNudgeSignIn, writeTime } from '@/web/nudges';
+import { SIGNIN_KEY, isBusyScreen, onSignInNudge, readTime, session, shouldNudgeSignIn, writeTime } from '@/web/nudges';
 import { GoldButton } from './GoldButton';
 import { GoogleConflictModal } from './GoogleConflictModal';
 
@@ -24,6 +24,19 @@ export function SignInNudge() {
   const [conflict, setConflict] = useState<OtherProfile | null>(null);
   const conflictResolver = useRef<((k: 'current' | 'other' | 'cancel') => void) | null>(null);
   const checking = useRef(false);
+  // Due but not shown yet: waits for the delay and for a screen without a running question.
+  const [pending, setPending] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!pending || isBusyScreen(pathname)) return;
+    // Leaving this screen before the delay clears the timer, and the effect runs again for the next one.
+    const t = setTimeout(() => {
+      setPending(false);
+      setVisible(true);
+    }, SHOW_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [pending, pathname]);
 
   useEffect(() => onSignInNudge(async () => {
     if (checking.current || session.nudgeShown || session.guideShown) return;
@@ -34,7 +47,7 @@ export function SignInNudge() {
       session.nudgeShown = true;
       writeTime(SIGNIN_KEY, Date.now());
       setMe(user);
-      setTimeout(() => setVisible(true), SHOW_DELAY_MS);
+      setPending(true);
     } catch {
       // offline or signed out: try again at the next moment
     } finally {

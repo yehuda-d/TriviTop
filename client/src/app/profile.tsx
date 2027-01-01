@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
 import type { User } from '@/api/types';
@@ -16,6 +16,7 @@ import { clearToken } from '@/api/session';
 import { API_URL } from '@/api/http';
 import { linkGoogleAccount } from '@/auth/googleFlow';
 import { GoogleConflictModal } from '@/components/GoogleConflictModal';
+import { askChoice } from '@/dialog';
 import { colors, fonts, radius } from '@/theme';
 
 export default function Profile() {
@@ -64,17 +65,17 @@ export default function Profile() {
     }
   };
   // Two confirmations: deleting is final.
-  const askDelete = () => {
-    Alert.alert(strings.deleteAccountTitle, strings.deleteAccountBody, [
+  const askDelete = async () => {
+    const first = await askChoice(strings.deleteAccountTitle, strings.deleteAccountBody, [
       { text: strings.cancel, style: 'cancel' },
-      {
-        text: strings.deleteAccount, style: 'destructive', onPress: () => Alert.alert(
-          strings.deleteAccountConfirmTitle, strings.deleteAccountConfirmBody, [
-            { text: strings.cancel, style: 'cancel' },
-            { text: strings.deleteAccountYes, style: 'destructive', onPress: deleteAccount },
-          ]),
-      },
+      { text: strings.deleteAccount, style: 'destructive' },
     ]);
+    if (first !== 1) return;
+    const second = await askChoice(strings.deleteAccountConfirmTitle, strings.deleteAccountConfirmBody, [
+      { text: strings.cancel, style: 'cancel' },
+      { text: strings.deleteAccountYes, style: 'destructive' },
+    ]);
+    if (second === 1) await deleteAccount();
   };
 
   const fetchMe = () => {

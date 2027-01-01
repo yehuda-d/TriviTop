@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '@/api/http';
@@ -11,6 +11,7 @@ import { answerCue, outcomeCue, rewardCue, useCountdownCue, WARN_SECONDS } from 
 import type { DuelAction } from '@/duel/types';
 import { useDuel } from '@/duel/useDuel';
 import { strings } from '@/strings/he';
+import { shareInvite } from '@/share';
 import { colors, fonts, radius } from '@/theme';
 
 const errorText = (reason: string | null) => (reason && strings.duelErrors[reason]) || strings.errorGeneric;
@@ -68,7 +69,7 @@ function Room({ action, topicName, notifyName }: { action: DuelAction; topicName
           <Text style={styles.text}>{d.invite.notified ? strings.pushSent(notifyName) : strings.pushNotSent(notifyName)}</Text>
         ) : null}
         <Text style={styles.code}>{strings.inviteCode(d.invite.code)}</Text>
-        <GoldButton title={strings.shareInvite} onPress={() => Share.share({ message: strings.inviteMessage(url, d.invite!.topic.name) })} />
+        <GoldButton title={strings.shareInvite} onPress={() => shareInvite(strings.inviteMessage(url, d.invite!.topic.name), url)} />
         <Text style={styles.note}>{strings.inviteNote}</Text>
         <GoldButton variant="outline" title={strings.cancel} onPress={leave} />
       </View>

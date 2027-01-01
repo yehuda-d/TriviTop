@@ -4,7 +4,7 @@ import { api } from '@/api/client';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 import {
-  HOMEGUIDE_KEY, SIGNIN_KEY, isIosSafari, readTime, session, shouldNudgeSignIn, shouldShowHomeGuide, writeTime,
+  HOMEGUIDE_KEY, isIosSafari, readTime, session, shouldShowHomeGuide, writeTime,
 } from '@/web/nudges';
 import { GoldButton } from './GoldButton';
 
@@ -16,26 +16,25 @@ function isStandalone() {
   return nav?.standalone === true || !!mm?.('(display-mode: standalone)').matches;
 }
 
-// Web only: on iPhone Safari, shows how to add the game to the home screen, where it opens full
-// screen and Safari keeps its data. Checked once at start-up; gives way to a due sign-in nudge.
+// Web only: on iPhone Safari, shows players signed in with Google how to add the game to the home
+// screen, where it opens full screen. Checked once at start-up.
 export function HomeScreenGuide() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const nav = (globalThis as { navigator?: WebNavigator }).navigator;
-    const now = Date.now();
-    const show = shouldShowHomeGuide({
+    const base = {
       iosSafari: isIosSafari(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0),
       standalone: isStandalone(),
       dismissedAt: readTime(HOMEGUIDE_KEY),
-      now,
-    });
-    if (!show) return;
+      now: Date.now(),
+    };
+    // Cheap checks first: only iPhone Safari outside the home-screen app needs to ask the server.
+    if (!shouldShowHomeGuide({ ...base, linked: true })) return;
     let cancelled = false;
     api.getMe()
       .then((user) => {
-        const nudgeDue = shouldNudgeSignIn({ linked: !!user.linked, lastShownAt: readTime(SIGNIN_KEY), now });
-        if (cancelled || nudgeDue || session.nudgeShown) return;
+        if (cancelled || session.nudgeShown || !shouldShowHomeGuide({ ...base, linked: !!user.linked })) return;
         session.guideShown = true;
         setVisible(true);
       })
@@ -59,6 +58,7 @@ export function HomeScreenGuide() {
           </View>
           <Text style={styles.step}>{strings.homeGuideStep2}</Text>
           <Text style={styles.step}>{strings.homeGuideStep3}</Text>
+          <Text style={styles.note}>{strings.homeGuideNote}</Text>
           <GoldButton title={strings.gotIt} onPress={dismiss} />
         </View>
       </View>
@@ -76,4 +76,5 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   step: { fontFamily: fonts.bold, fontSize: 17, color: colors.text, textAlign: 'right' },
   icon: { width: 26, height: 26 },
+  note: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted, textAlign: 'center' },
 });

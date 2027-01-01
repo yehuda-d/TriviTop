@@ -71,7 +71,7 @@ test('invite landing page opens the app with the code; bad codes are 404', async
 
 test('invite landing page without the app links to Google Play', async () => {
   const store = 'https://play.google.com/store/apps/details?id=com.trivitop.app';
-  const noApp = (await request(app).get('/invite/AB2CD3?noapp=1')).text;
+  const noApp = (await request(app).get('/invite/AB2CD3?noapp=1').set('User-Agent', ANDROID_UA)).text;
   expect(noApp).toContain(`href="${store}"`);
   expect(noApp).toContain('הורד מ-Google Play');
   // With the app, the page only opens it.
@@ -79,7 +79,7 @@ test('invite landing page without the app links to Google Play', async () => {
 });
 
 test('invite page without the app also offers to play in the browser', async () => {
-  const noApp = (await request(app).get('/invite/ABC234?noapp=1')).text;
+  const noApp = (await request(app).get('/invite/ABC234?noapp=1').set('User-Agent', ANDROID_UA)).text;
   expect(noApp).toContain('https://trivitop.com/play/invite/ABC234');
   expect(noApp).toContain('שחק בדפדפן');
   expect(noApp).toContain('הורד מ-Google Play');
@@ -89,6 +89,13 @@ test('invite page on iPhone shows the no-app page instead of an intent:// link',
   const page = (await request(app).get('/invite/ABC234').set('User-Agent', IPHONE_UA)).text;
   expect(page).not.toContain('intent://');
   expect(page).toContain('https://trivitop.com/play/invite/ABC234');
+});
+
+test('invite page on iPhone leads with the browser game, without Google Play or install hints', async () => {
+  const page = (await request(app).get('/invite/ABC234').set('User-Agent', IPHONE_UA)).text;
+  expect(page).toContain('<a class="btn" href="https://trivitop.com/play/invite/ABC234">שחק בדפדפן</a>');
+  expect(page).not.toContain('הורד מ-Google Play');
+  expect(page).not.toContain('אחרי ההתקנה');
 });
 
 test('invite page on Android Chrome still opens the app', async () => {

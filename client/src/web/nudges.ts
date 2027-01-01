@@ -1,6 +1,8 @@
 // Web-only prompts: "sign in so you don't lose your progress" and the iPhone "add to home screen"
 // guide. Safari on iPhone may wipe a site's storage after a week without a visit, and the guest token
-// lives there; signing in with Google or installing to the home screen both protect the player.
+// lives there, so guests are asked to sign in with Google. The home-screen app gets its own storage
+// on iPhone (a guest would start over there), so the guide is only for players already signed in:
+// they sign in again inside the home-screen app and carry on.
 import { Platform } from 'react-native';
 
 const HOUR = 60 * 60 * 1000;
@@ -22,9 +24,14 @@ export function isIosSafari(ua: string, maxTouchPoints = 0): boolean {
   return ios && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
 }
 
-export function shouldShowHomeGuide(p: { iosSafari: boolean; standalone: boolean; dismissedAt: number | null; now: number }): boolean {
-  if (!p.iosSafari || p.standalone) return false;
+export function shouldShowHomeGuide(p: { iosSafari: boolean; standalone: boolean; linked: boolean; dismissedAt: number | null; now: number }): boolean {
+  if (!p.iosSafari || p.standalone || !p.linked) return false;
   return p.dismissedAt === null || p.now - p.dismissedAt >= HOMEGUIDE_COOLDOWN;
+}
+
+// Screens where a question timer may be running: a pop-up there would cost the player an answer.
+export function isBusyScreen(pathname: string): boolean {
+  return /^\/(quiz|duel)(\/|$)/.test(pathname);
 }
 
 export function readTime(key: string): number | null {
@@ -41,8 +48,7 @@ export function writeTime(key: string, at: number) {
   try { globalThis.localStorage?.setItem(key, String(at)); } catch { /* private mode */ }
 }
 
-// At most one of the two prompts per visit. The guide only gets its turn at start-up, when the
-// sign-in nudge is not due (the nudge wins).
+// At most one of the two prompts per visit (guests only get the nudge, signed-in players only the guide).
 export const session = { guideShown: false, nudgeShown: false };
 
 export type NudgeTrigger = 'result' | 'diamonds' | 'rank';

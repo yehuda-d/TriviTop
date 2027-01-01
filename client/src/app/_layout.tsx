@@ -16,6 +16,7 @@ import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { RewardBurstHost } from '@/components/RewardBurst';
 import { SignInNudge } from '@/components/SignInNudge';
 import { HomeScreenGuide } from '@/components/HomeScreenGuide';
+import { DialogHost } from '@/components/DialogHost';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -72,6 +73,7 @@ function RootLayout() {
           <RewardBurstHost />
           {Platform.OS === 'web' ? <SignInNudge /> : null}
           {Platform.OS === 'web' ? <HomeScreenGuide /> : null}
+          {Platform.OS === 'web' ? <DialogHost /> : null}
         </View>
       </View>
     </ThemeProvider>

@@ -1,4 +1,4 @@
-import { isIosSafari, onSignInNudge, requestSignInNudge, shouldNudgeSignIn, shouldShowHomeGuide } from '../nudges';
+import { isBusyScreen, isIosSafari, onSignInNudge, requestSignInNudge, shouldNudgeSignIn, shouldShowHomeGuide } from '../nudges';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -33,7 +33,10 @@ describe('isIosSafari', () => {
 });
 
 describe('shouldShowHomeGuide', () => {
-  const base = { iosSafari: true, standalone: false, dismissedAt: null, now };
+  const base = { iosSafari: true, standalone: false, linked: true, dismissedAt: null, now };
+  test('not for guests: the home-screen app has its own storage on iPhone, so a guest would start over there', () => {
+    expect(shouldShowHomeGuide({ ...base, linked: false })).toBe(false);
+  });
   test('not once the game is already on the home screen', () => {
     expect(shouldShowHomeGuide({ ...base, standalone: true })).toBe(false);
   });
@@ -53,4 +56,11 @@ test('requestSignInNudge does nothing in the native app', () => {
   requestSignInNudge('result');
   off();
   expect(fn).not.toHaveBeenCalled();
+});
+
+test('the nudge waits while a question timer may be running', () => {
+  expect(isBusyScreen('/quiz/abc123')).toBe(true);
+  expect(isBusyScreen('/duel/room')).toBe(true);
+  expect(isBusyScreen('/result')).toBe(false);
+  expect(isBusyScreen('/')).toBe(false);
 });
