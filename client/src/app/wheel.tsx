@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AdCancelledError, showRewarded } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showRewarded } from '@/ads/ads';
 import { ApiError } from '@/api/client';
 import { economy, type WheelPrize, type WheelState } from '@/api/economy';
 import { ErrorRetry } from '@/components/ErrorRetry';
@@ -74,7 +74,7 @@ export default function WheelScreen() {
         <View style={styles.buttons}>
           {state.freeAvailable ? (
             <GoldButton title={strings.spinFree} onPress={() => spin('free')} disabled={busy} />
-          ) : state.extraSpinsLeft > 0 ? (
+          ) : state.extraSpinsLeft > 0 && adsAvailable ? (
             <GoldButton title={strings.spinAd(state.extraSpinsLeft)} onPress={() => spin('ad')} disabled={busy} />
           ) : (
             <Text style={styles.none}>{strings.noSpins}</Text>

@@ -6,6 +6,7 @@ import { GoldButton } from './GoldButton';
 type Props = {
   visible: boolean;
   canRevive: boolean;
+  showAd: boolean;
   reviveCost: number;
   balance: number;
   busy: boolean;
@@ -15,14 +16,14 @@ type Props = {
   onGiveUp: () => void;
 };
 
-export function FailedModal({ visible, canRevive, reviveCost, balance, busy, error, onAd, onDiamonds, onGiveUp }: Props) {
+export function FailedModal({ visible, canRevive, showAd, reviveCost, balance, busy, error, onAd, onDiamonds, onGiveUp }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onGiveUp}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title}>{strings.failedTitle}</Text>
           {canRevive ? <Text style={styles.body}>{strings.failedBody}</Text> : null}
-          {canRevive ? <GoldButton title={strings.reviveAd} onPress={onAd} disabled={busy} /> : null}
+          {canRevive && showAd ? <GoldButton title={strings.reviveAd} onPress={onAd} disabled={busy} /> : null}
           {canRevive ? (
             <GoldButton variant="outline" title={strings.reviveDiamonds(reviveCost)} onPress={onDiamonds} disabled={busy || balance < reviveCost} />
           ) : null}

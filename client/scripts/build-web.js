@@ -11,8 +11,11 @@ const root = path.join(__dirname, '..');
 const out = path.join(root, 'dist-web');
 const target = path.join(root, '..', 'server', 'public', 'play');
 
-const productionEnv = require(path.join(root, 'eas.json')).build.production.env;
+// EXPO_PUBLIC_API_URL is left out on purpose: the browser version always talks to the server that
+// served it (see resolveApiUrl), so a local test build never reaches production.
+const { EXPO_PUBLIC_API_URL: _unused, ...productionEnv } = require(path.join(root, 'eas.json')).build.production.env;
 const env = { ...process.env, ...productionEnv, EXPO_NO_DOTENV: '1' };
+delete env.EXPO_PUBLIC_API_URL;
 
 execSync('npx expo export -p web --output-dir dist-web --clear', { cwd: root, stdio: 'inherit', env });
 fs.rmSync(target, { recursive: true, force: true });

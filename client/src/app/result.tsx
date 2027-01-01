@@ -5,7 +5,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { GoldButton } from '@/components/GoldButton';
 import { startFreeWithAd, startQuizAndGo } from '@/quiz/startQuiz';
-import { AdCancelledError, showInterstitial } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showInterstitial } from '@/ads/ads';
 import { quizStore } from '@/quiz/store';
 import { outcomeCue, rewardCue } from '@/sound/cues';
 import { maybeAskForReview } from '@/review';
@@ -82,7 +82,7 @@ export default function ResultScreen() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'free_limit') {
         setNeedAd(true);
-        setError(strings.freeGamesDone);
+        setError(adsAvailable ? strings.freeGamesDone : strings.freeGamesDoneWeb);
       } else if (!(e instanceof AdCancelledError)) {
         setError(e instanceof ApiError ? e.userMessage : strings.adFailed);
       }
@@ -128,7 +128,7 @@ export default function ResultScreen() {
         />
         {canTryMaster ? <GoldButton title={strings.masterTry} onPress={startMaster} disabled={busy} /> : null}
         {/* The daily challenge is once a day, so there is no "play again". */}
-        {!daily ? <GoldButton variant="outline" title={needAd ? strings.watchToPlay : strings.playAgain} onPress={again} disabled={busy} /> : null}
+        {!daily && (adsAvailable || !needAd) ? <GoldButton variant="outline" title={needAd ? strings.watchToPlay : strings.playAgain} onPress={again} disabled={busy} /> : null}
       </View>
     </View>
   );

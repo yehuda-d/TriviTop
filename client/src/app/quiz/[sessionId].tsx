@@ -8,7 +8,7 @@ import { API_URL } from '@/api/http';
 import type { StartQuizResponse , HelperKind, User } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { quizStore } from '@/quiz/store';
-import { AdCancelledError , showRewarded } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showRewarded } from '@/ads/ads';
 import { HelperBar } from '@/components/HelperBar';
 import { usePaywall } from '@/economy/usePaywall';
 import { FailedModal } from '@/components/FailedModal';
@@ -197,6 +197,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
       <FailedModal
         visible={state === 'failed'}
         canRevive={!revived}
+        showAd={adsAvailable}
         reviveCost={reviveCost}
         balance={me?.diamonds ?? 0}
         busy={reviveBusy}

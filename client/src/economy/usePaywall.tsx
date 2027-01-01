@@ -1,8 +1,12 @@
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { showRewarded } from '@/ads/ads';
+import { adsAvailable, showRewarded } from '@/ads/ads';
 import { PayModal } from '@/components/PayModal';
+import { storeAvailable } from '@/store/iap';
+import { paywallOptions } from './paywallOptions';
 import { runPaid, type PaidOptions } from './runPaid';
+
+const OPTIONS = paywallOptions(adsAvailable, storeAvailable);
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -26,5 +30,5 @@ export function usePaywall() {
     showRewarded, chooseOption, sleep, goToStore: () => router.push('/store'),
   }), [chooseOption]);
 
-  return { pay, modal: <PayModal cost={cost} onChoose={onChoose} /> };
+  return { pay, modal: <PayModal cost={cost} options={OPTIONS} onChoose={onChoose} /> };
 }
