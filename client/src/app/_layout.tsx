@@ -73,7 +73,7 @@ function RootLayout() {
           <RewardBurstHost />
           {Platform.OS === 'web' ? <SignInNudge /> : null}
           {Platform.OS === 'web' ? <HomeScreenGuide /> : null}
-          {Platform.OS === 'web' ? <DialogHost /> : null}
+          <DialogHost />
         </View>
       </View>
     </ThemeProvider>

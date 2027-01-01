@@ -126,3 +126,13 @@ test('repeated reports from the same user count once', async () => {
   const { rows: [q] } = await pool.query('SELECT reports_count, is_active FROM questions WHERE id = $1', [qid]);
   expect(q).toEqual({ reports_count: 1, is_active: true });
 });
+
+test('a question can be reported for giving its answer away', async () => {
+  const { rows: [{ id: qid }] } = await pool.query('SELECT id FROM questions ORDER BY id DESC LIMIT 1');
+  const u = await createUser();
+  await pool.query('INSERT INTO user_seen_questions (user_id, question_id) VALUES ($1, $2)', [u.user.id, qid]);
+  const res = await request(app).post(`/api/questions/${qid}/report`).set('Authorization', `Bearer ${u.token}`).send({ reason: 'answer_in_question' });
+  expect(res.status).toBe(204);
+  const { rows: [r] } = await pool.query('SELECT reason FROM question_reports WHERE user_id = $1', [u.user.id]);
+  expect(r.reason).toBe('answer_in_question');
+});

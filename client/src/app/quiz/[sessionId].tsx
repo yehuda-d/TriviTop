@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api , ApiError } from '@/api/client';
 import { API_URL } from '@/api/http';
-import type { StartQuizResponse , HelperKind, User } from '@/api/types';
+import type { StartQuizResponse , HelperKind, ReportReason, User } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { quizStore } from '@/quiz/store';
 import { AdCancelledError, adsAvailable, showRewarded } from '@/ads/ads';
@@ -114,17 +114,18 @@ function Quiz({ start }: { start: StartQuizResponse }) {
   // Ask first: the link is easy to tap by mistake. The player picks a reason or cancels.
   const report = () => {
     const id = question.id;
-    const send = (reason: 'wrong_answer' | 'unclear') => {
-      setReported(id);
-      api.reportQuestion(id, reason).catch(() => {});
-    };
+    const reasons: [string, ReportReason][] = [
+      [strings.reportWrongAnswer, 'wrong_answer'],
+      [strings.reportUnclear, 'unclear'],
+      [strings.reportAnswerInQuestion, 'answer_in_question'],
+    ];
     askChoice(strings.reportTitle, strings.reportBody, [
-      { text: strings.reportWrongAnswer },
-      { text: strings.reportUnclear },
+      ...reasons.map(([text]) => ({ text })),
       { text: strings.cancel, style: 'cancel' },
     ]).then((i) => {
-      if (i === 0) send('wrong_answer');
-      else if (i === 1) send('unclear');
+      if (i === null || i >= reasons.length) return;
+      setReported(id);
+      api.reportQuestion(id, reasons[i][1]).catch(() => {});
     });
   };
 
