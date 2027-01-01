@@ -1,6 +1,7 @@
 const path = require('path');
 const express = require('express');
 const { STORE_URL } = require('../services/release');
+const { PUBLISHER_ID } = require('./adsTxt');
 
 // Public landing page for the game (https://<server>/): what it is, screenshots and a Google Play button.
 // Images live in server/public/site and are served from /site.
@@ -39,6 +40,7 @@ const playButton = `<div class="buttons"><a class="play" href="${STORE_URL}"><sp
 function page(base) {
   return `<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google-adsense-account" content="ca-${PUBLISHER_ID}">
 <title>${TITLE}</title>
 <meta name="description" content="${DESCRIPTION}">
 <link rel="icon" href="/site/favicon.png">

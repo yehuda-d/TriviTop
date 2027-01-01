@@ -43,6 +43,7 @@ app.use('/api/auth/guest', rateLimit({ windowMs: 10 * MINUTE, max: 200 })); // n
 app.use(['/api/feedback', '/api/questions'], rateLimit({ windowMs: 60 * MINUTE, max: 20, key: 'token' })); // feedback + reports
 
 app.use('/', require('./routes/assetlinks'));
+app.use('/', require('./routes/adsTxt').router);
 app.use('/invite', require('./routes/invite'));
 app.use('/', require('./routes/legal'));
 app.use('/play', require('./routes/play').createPlayRouter({
