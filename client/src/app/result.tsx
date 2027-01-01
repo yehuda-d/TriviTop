@@ -14,6 +14,7 @@ import { shareView } from '@/share';
 import { useWorldGradient } from '@/worldTheme';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
+import { requestSignInNudge } from '@/web/nudges';
 
 export default function ResultScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -41,6 +42,8 @@ export default function ResultScreen() {
     if (won) maybeAskForReview();
     // After the first finished game the player knows the app: a fair moment to ask for notifications.
     else askNotificationsOnce();
+    // On web, after a game is a good moment to suggest signing in (no-op in the app).
+    requestSignInNudge('result');
   }, [result, scales]);
 
   if (!entry || !result) return null;

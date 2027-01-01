@@ -14,6 +14,8 @@ import { markFirstSeen } from '@/review';
 import { startAudio } from '@/sound/sound';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { RewardBurstHost } from '@/components/RewardBurst';
+import { SignInNudge } from '@/components/SignInNudge';
+import { HomeScreenGuide } from '@/components/HomeScreenGuide';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -68,6 +70,8 @@ function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
           <UpdatePrompt />
           <RewardBurstHost />
+          {Platform.OS === 'web' ? <SignInNudge /> : null}
+          {Platform.OS === 'web' ? <HomeScreenGuide /> : null}
         </View>
       </View>
     </ThemeProvider>

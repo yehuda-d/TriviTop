@@ -8,6 +8,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 import { AvatarBadge } from '@/components/AvatarBadge';
+import { requestSignInNudge } from '@/web/nudges';
 
 const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
@@ -25,6 +26,9 @@ export default function Leaderboard() {
   useEffect(() => { load(period); }, [load, period]);
 
   const board = boards[period];
+  // A place on the board is worth keeping: on web, a good moment to suggest signing in.
+  const rank = board?.me.rank;
+  useEffect(() => { if (rank) requestSignInNudge('rank'); }, [rank]);
   if (error && !board) return <ErrorRetry message={error} onRetry={() => { setError(null); load(period); }} />;
 
   return (
