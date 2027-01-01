@@ -5,6 +5,9 @@ import { AdCancelledError } from './errors';
 
 export { AdCancelledError };
 
+// Rewarded and interstitial ads exist only in the Android app (see ads.web.ts).
+export const adsAvailable = true;
+
 const REWARDED_ID = process.env.EXPO_PUBLIC_ADMOB_REWARDED_ID || TestIds.REWARDED;
 const INTERSTITIAL_ID = process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID || TestIds.INTERSTITIAL;
 const TRUST_CLIENT = process.env.EXPO_PUBLIC_ADS_TRUST_CLIENT === 'true';

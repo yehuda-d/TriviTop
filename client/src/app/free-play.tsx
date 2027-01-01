@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/api/client';
 import type { FreeStatus, Topic } from '@/api/types';
-import { AdCancelledError } from '@/ads/ads';
+import { AdCancelledError, adsAvailable } from '@/ads/ads';
 import { ErrorRetry } from '@/components/ErrorRetry';
 import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -97,10 +97,10 @@ export default function FreePlay() {
         </>
       )}
       {gamesLeft !== null && status ? (
-        <Text style={styles.games}>{needAd ? strings.freeGamesDone : strings.freeGamesLeft(gamesLeft, status.gamesLimit)}</Text>
+        <Text style={styles.games}>{needAd ? (adsAvailable ? strings.freeGamesDone : strings.freeGamesDoneWeb) : strings.freeGamesLeft(gamesLeft, status.gamesLimit)}</Text>
       ) : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      <GoldButton title={needAd ? strings.watchToPlay : strings.start} onPress={start} disabled={!topicId || busy} />
+      <GoldButton title={needAd && adsAvailable ? strings.watchToPlay : strings.start} onPress={start} disabled={!topicId || busy || (needAd && !adsAvailable)} />
     </ScrollView>
   );
 }

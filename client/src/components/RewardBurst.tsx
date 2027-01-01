@@ -2,6 +2,7 @@ import { type ComponentRef, type RefObject, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { rewardCue } from '@/sound/cues';
 import { colors, fonts } from '@/theme';
+import { requestSignInNudge } from '@/web/nudges';
 
 // "+15 💎" in the middle of the screen, then the icons fly into the balance they were added to.
 // Screens register where their balance is shown (useRewardTarget); the latest mounted one wins,
@@ -20,6 +21,8 @@ let nextId = 1;
 
 export function showReward(kind: RewardKind, amount: number) {
   if (!(amount > 0)) return;
+  // Diamonds worth keeping: on web, a good moment to suggest signing in.
+  if (kind === 'diamonds') requestSignInNudge('diamonds');
   const t = [...targets].reverse().find(x => x.kind === kind);
   (t ? t.measure() : Promise.resolve(null))
     .catch(() => null)

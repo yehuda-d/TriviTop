@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError, api } from '@/api/client';
+import { browserName } from '@/browserName';
 import { GoldButton } from '@/components/GoldButton';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
@@ -21,7 +22,9 @@ export function FeedbackModal({ visible, onClose }: { visible: boolean; onClose:
       await api.sendFeedback({
         message: text.trim(),
         appVersion: `${Application.nativeApplicationVersion ?? '?'} (${Application.nativeBuildVersion ?? '?'})`,
-        device: [Device.manufacturer, Device.modelName, Device.osVersion && `${Platform.OS} ${Device.osVersion}`].filter(Boolean).join(' '),
+        device: Platform.OS === 'web'
+          ? `web ${browserName((globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent)}`
+          : [Device.manufacturer, Device.modelName, Device.osVersion && `${Platform.OS} ${Device.osVersion}`].filter(Boolean).join(' '),
       });
       setText('');
       setStatus({ ok: true, text: strings.feedbackThanks });

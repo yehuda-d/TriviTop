@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { economy, type CoinState } from '@/api/economy';
 import type { User } from '@/api/types';
-import { AdCancelledError, showRewarded } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showRewarded } from '@/ads/ads';
 import { retryUntilVerified } from '@/economy/retry';
 import { GoldButton } from '@/components/GoldButton';
 import { showReward, useRewardTarget } from '@/components/RewardBurst';
@@ -42,7 +42,7 @@ export function CoinsPanel({ onUser }: { onUser?: (u: User) => void }) {
       {state.refill.available ? (
         <GoldButton title={strings.coinsRefill(state.refill.to)} onPress={() => run(economy.refillCoins)} disabled={busy} />
       ) : null}
-      {state.ads.left > 0 ? (
+      {state.ads.left > 0 && adsAvailable ? (
         <GoldButton
           variant="outline"
           title={strings.coinsAd(state.ads.coins, state.ads.left)}

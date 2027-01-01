@@ -1,7 +1,7 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AdCancelledError, showRewarded } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showRewarded } from '@/ads/ads';
 import { ApiError, api } from '@/api/client';
 import { economy, type StoreProduct } from '@/api/economy';
 import type { User } from '@/api/types';
@@ -10,13 +10,14 @@ import { GoldButton } from '@/components/GoldButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { retryUntilVerified } from '@/economy/retry';
 import { showReward, useRewardTarget } from '@/components/RewardBurst';
-import { buy, getStoreItems, recoverPurchases } from '@/store/iap';
+import { buy, getStoreItems, recoverPurchases, storeAvailable } from '@/store/iap';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
 
 const REWARDED_DIAMONDS = 15;
 const PACKS = ['diamonds_small', 'diamonds_medium', 'diamonds_large'];
 const COIN_PACKS = ['coins_small', 'coins_large'];
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.trivitop.app';
 
 export default function Store() {
   const insets = useSafeAreaInsets();
@@ -39,6 +40,7 @@ export default function Store() {
 
   useEffect(() => {
     api.getMe().then(setMe).catch(() => {});
+    if (!storeAvailable) return;
     economy.getProducts().then(setProducts).catch(() => {});
     recoverPurchases().then((u) => { if (u) setMe(u); }).catch(() => {});
     getStoreItems()
@@ -97,9 +99,14 @@ export default function Store() {
       ) : null}
 
       <Text style={styles.section}>{strings.diamondsSection}</Text>
-      <GoldButton title={strings.watchForDiamonds(REWARDED_DIAMONDS)} onPress={watchForDiamonds} disabled={busy} />
+      {adsAvailable ? <GoldButton title={strings.watchForDiamonds(REWARDED_DIAMONDS)} onPress={watchForDiamonds} disabled={busy} /> : null}
 
-      {storeDown ? <Text style={styles.soon}>{strings.storeSoon}</Text> : !prices ? <ActivityIndicator color={colors.goldBorder} /> : (
+      {!storeAvailable ? (
+        <View style={styles.card}>
+          <Text style={styles.desc}>{strings.storeWebOnly}</Text>
+          <GoldButton variant="outline" title={strings.getOnGooglePlay} onPress={() => Linking.openURL(PLAY_URL)} />
+        </View>
+      ) : storeDown ? <Text style={styles.soon}>{strings.storeSoon}</Text> : !prices ? <ActivityIndicator color={colors.goldBorder} /> : (
         PACKS.map((id, i) => (
           <View key={id} style={[styles.card, i === PACKS.length - 1 && styles.best]}>
             {i === PACKS.length - 1 ? <Text style={styles.badge}>{strings.bestValue}</Text> : null}

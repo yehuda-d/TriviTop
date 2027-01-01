@@ -42,3 +42,6 @@ example
 /ios
 /android
 google-services.json
+
+# Web export (copied to server/public/play by npm run build:web)
+dist-web/

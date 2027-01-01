@@ -22,6 +22,8 @@ const players = new Map<Sfx, AudioPlayer>();
 let music: AudioPlayer | null = null;
 let musicHeld = 0; // > 0 while something else needs the speaker (ads)
 let started = false;
+// Browsers refuse to play sound before the first tap, so on web the music waits for it.
+let unlocked = Platform.OS !== 'web';
 
 function player(name: Sfx) {
   let p = players.get(name);
@@ -58,7 +60,7 @@ export function buzz(kind: Buzz) {
 
 // Plays the music when it is enabled, the app is in front and nothing holds the speaker.
 function syncMusic() {
-  const want = started && getSettings().music && AppState.currentState === 'active' && musicHeld === 0;
+  const want = started && unlocked && getSettings().music && AppState.currentState === 'active' && musicHeld === 0;
   try {
     if (want) {
       if (!music) {
@@ -75,7 +77,7 @@ function syncMusic() {
   }
 }
 
-// Call once from the root layout. On web, browsers block audio until the first tap, which is fine.
+// Call once from the root layout.
 export function startAudio() {
   if (started) return;
   started = true;
@@ -84,6 +86,14 @@ export function startAudio() {
   settingsReady.then(syncMusic);
   subscribeSettings(syncMusic);
   AppState.addEventListener('change', syncMusic);
+  if (!unlocked && typeof document !== 'undefined') {
+    const unlock = () => {
+      document.removeEventListener('pointerdown', unlock);
+      unlocked = true;
+      syncMusic();
+    };
+    document.addEventListener('pointerdown', unlock);
+  }
 }
 
 // Ads have their own sound: pause the music while one is on screen.

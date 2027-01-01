@@ -5,7 +5,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { GoldButton } from '@/components/GoldButton';
 import { startFreeWithAd, startQuizAndGo } from '@/quiz/startQuiz';
-import { AdCancelledError, showInterstitial } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showInterstitial } from '@/ads/ads';
 import { quizStore } from '@/quiz/store';
 import { outcomeCue, rewardCue } from '@/sound/cues';
 import { maybeAskForReview } from '@/review';
@@ -14,6 +14,7 @@ import { shareView } from '@/share';
 import { useWorldGradient } from '@/worldTheme';
 import { strings } from '@/strings/he';
 import { colors, fonts } from '@/theme';
+import { requestSignInNudge } from '@/web/nudges';
 
 export default function ResultScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -41,6 +42,8 @@ export default function ResultScreen() {
     if (won) maybeAskForReview();
     // After the first finished game the player knows the app: a fair moment to ask for notifications.
     else askNotificationsOnce();
+    // On web, after a game is a good moment to suggest signing in (no-op in the app).
+    requestSignInNudge('result');
   }, [result, scales]);
 
   if (!entry || !result) return null;
@@ -82,7 +85,7 @@ export default function ResultScreen() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'free_limit') {
         setNeedAd(true);
-        setError(strings.freeGamesDone);
+        setError(adsAvailable ? strings.freeGamesDone : strings.freeGamesDoneWeb);
       } else if (!(e instanceof AdCancelledError)) {
         setError(e instanceof ApiError ? e.userMessage : strings.adFailed);
       }
@@ -128,7 +131,7 @@ export default function ResultScreen() {
         />
         {canTryMaster ? <GoldButton title={strings.masterTry} onPress={startMaster} disabled={busy} /> : null}
         {/* The daily challenge is once a day, so there is no "play again". */}
-        {!daily ? <GoldButton variant="outline" title={needAd ? strings.watchToPlay : strings.playAgain} onPress={again} disabled={busy} /> : null}
+        {!daily && (adsAvailable || !needAd) ? <GoldButton variant="outline" title={needAd ? strings.watchToPlay : strings.playAgain} onPress={again} disabled={busy} /> : null}
       </View>
     </View>
   );

@@ -1,16 +1,17 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api , ApiError } from '@/api/client';
 import { API_URL } from '@/api/http';
 import type { StartQuizResponse , HelperKind, User } from '@/api/types';
 import { GoldButton } from '@/components/GoldButton';
 import { quizStore } from '@/quiz/store';
-import { AdCancelledError , showRewarded } from '@/ads/ads';
+import { AdCancelledError, adsAvailable, showRewarded } from '@/ads/ads';
 import { HelperBar } from '@/components/HelperBar';
 import { usePaywall } from '@/economy/usePaywall';
+import { askChoice } from '@/dialog';
 import { FailedModal } from '@/components/FailedModal';
 import { TimeWarning } from '@/components/TimeWarning';
 import { answerCue, useCountdownCue, WARN_SECONDS } from '@/sound/cues';
@@ -117,11 +118,14 @@ function Quiz({ start }: { start: StartQuizResponse }) {
       setReported(id);
       api.reportQuestion(id, reason).catch(() => {});
     };
-    Alert.alert(strings.reportTitle, strings.reportBody, [
-      { text: strings.reportWrongAnswer, onPress: () => send('wrong_answer') },
-      { text: strings.reportUnclear, onPress: () => send('unclear') },
+    askChoice(strings.reportTitle, strings.reportBody, [
+      { text: strings.reportWrongAnswer },
+      { text: strings.reportUnclear },
       { text: strings.cancel, style: 'cancel' },
-    ], { cancelable: true });
+    ]).then((i) => {
+      if (i === 0) send('wrong_answer');
+      else if (i === 1) send('unclear');
+    });
   };
 
   const headline = feedback
@@ -197,6 +201,7 @@ function Quiz({ start }: { start: StartQuizResponse }) {
       <FailedModal
         visible={state === 'failed'}
         canRevive={!revived}
+        showAd={adsAvailable}
         reviveCost={reviveCost}
         balance={me?.diamonds ?? 0}
         busy={reviveBusy}

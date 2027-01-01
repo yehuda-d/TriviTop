@@ -58,8 +58,11 @@ test('a coin video reward cannot be used twice', async () => {
   expect((await post('/ad', { rewardId: r.id })).status).toBe(402);
 });
 
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
 test('invite landing page opens the app with the code; bad codes are 404', async () => {
-  const page = await request(app).get('/invite/ab2cd3');
+  const page = await request(app).get('/invite/ab2cd3').set('User-Agent', ANDROID_UA);
   expect(page.status).toBe(200);
   expect(page.text).toContain('intent://invite/AB2CD3#Intent;scheme=trivitop;package=com.trivitop.app;');
   expect((await request(app).get('/invite/AB2CD3?noapp=1')).text).not.toContain('<script>');
@@ -68,9 +71,34 @@ test('invite landing page opens the app with the code; bad codes are 404', async
 
 test('invite landing page without the app links to Google Play', async () => {
   const store = 'https://play.google.com/store/apps/details?id=com.trivitop.app';
-  const noApp = (await request(app).get('/invite/AB2CD3?noapp=1')).text;
+  const noApp = (await request(app).get('/invite/AB2CD3?noapp=1').set('User-Agent', ANDROID_UA)).text;
   expect(noApp).toContain(`href="${store}"`);
   expect(noApp).toContain('הורד מ-Google Play');
   // With the app, the page only opens it.
-  expect((await request(app).get('/invite/AB2CD3')).text).not.toContain(store);
+  expect((await request(app).get('/invite/AB2CD3').set('User-Agent', ANDROID_UA)).text).not.toContain(store);
+});
+
+test('invite page without the app also offers to play in the browser', async () => {
+  const noApp = (await request(app).get('/invite/ABC234?noapp=1').set('User-Agent', ANDROID_UA)).text;
+  expect(noApp).toContain('https://trivitop.com/play/invite/ABC234');
+  expect(noApp).toContain('שחק בדפדפן');
+  expect(noApp).toContain('הורד מ-Google Play');
+});
+
+test('invite page on iPhone shows the no-app page instead of an intent:// link', async () => {
+  const page = (await request(app).get('/invite/ABC234').set('User-Agent', IPHONE_UA)).text;
+  expect(page).not.toContain('intent://');
+  expect(page).toContain('https://trivitop.com/play/invite/ABC234');
+});
+
+test('invite page on iPhone leads with the browser game, without Google Play or install hints', async () => {
+  const page = (await request(app).get('/invite/ABC234').set('User-Agent', IPHONE_UA)).text;
+  expect(page).toContain('<a class="btn" href="https://trivitop.com/play/invite/ABC234">שחק בדפדפן</a>');
+  expect(page).not.toContain('הורד מ-Google Play');
+  expect(page).not.toContain('אחרי ההתקנה');
+});
+
+test('invite page on Android Chrome still opens the app', async () => {
+  const page = (await request(app).get('/invite/ABC234').set('User-Agent', ANDROID_UA)).text;
+  expect(page).toContain('intent://invite/ABC234');
 });

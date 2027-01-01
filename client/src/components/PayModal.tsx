@@ -1,20 +1,21 @@
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { strings } from '@/strings/he';
 import { colors, fonts, radius } from '@/theme';
+import type { PaywallOption } from '@/economy/paywallOptions';
 import { GoldButton } from './GoldButton';
 
-type Props = { cost: number | null; onChoose: (choice: 'ad' | 'store' | 'cancel') => void };
+type Props = { cost: number | null; options: PaywallOption[]; onChoose: (choice: 'ad' | 'store' | 'cancel') => void };
 
-export function PayModal({ cost, onChoose }: Props) {
+export function PayModal({ cost, options, onChoose }: Props) {
   return (
     <Modal visible={cost !== null} transparent animationType="fade" onRequestClose={() => onChoose('cancel')}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title}>{strings.notEnoughDiamondsTitle}</Text>
-          <Text style={styles.body}>{strings.notEnoughDiamondsBody(cost ?? 0)}</Text>
-          <GoldButton title={strings.watchAd} onPress={() => onChoose('ad')} />
-          <GoldButton variant="outline" title={strings.buyDiamonds} onPress={() => onChoose('store')} />
-          <GoldButton variant="outline" title={strings.cancel} onPress={() => onChoose('cancel')} />
+          <Text style={styles.body}>{options.includes('ad') ? strings.notEnoughDiamondsBody(cost ?? 0) : strings.notEnoughDiamondsWeb}</Text>
+          {options.includes('ad') ? <GoldButton title={strings.watchAd} onPress={() => onChoose('ad')} /> : null}
+          {options.includes('store') ? <GoldButton variant="outline" title={strings.buyDiamonds} onPress={() => onChoose('store')} /> : null}
+          <GoldButton variant="outline" title={options.length ? strings.cancel : strings.close} onPress={() => onChoose('cancel')} />
         </View>
       </View>
     </Modal>

@@ -32,7 +32,9 @@ const SCREENS = [
   ['screen-5.jpg', 'גלגל המזל'],
 ];
 
-const playButton = `<a class="play" href="${STORE_URL}"><span class="small">זמין עכשיו ב-</span><span class="big" dir="ltr">Google Play</span></a>`;
+const playButton = `<div class="buttons"><a class="play" href="${STORE_URL}"><span class="small">זמין עכשיו ב-</span><span class="big" dir="ltr">Google Play</span></a>
+<a class="web" href="https://trivitop.com/play">שחק בדפדפן</a></div>
+<p class="iphone">משחקים באייפון? שחקו ישר בדפדפן</p>`;
 
 function page(base) {
   return `<!DOCTYPE html>
@@ -58,6 +60,9 @@ h1{color:#fde68a;font-size:40px;margin:16px 0 8px}
 .tagline{font-size:19px;color:#cbd5e1;max-width:560px;margin:0 auto 24px}
 .play{display:inline-flex;flex-direction:column;align-items:center;padding:12px 32px;border-radius:16px;background:linear-gradient(#fbbf24,#d97706);color:#0b1f4d;text-decoration:none;font-weight:bold;box-shadow:0 6px 20px rgba(251,191,36,.25)}
 .play .small{font-size:14px}.play .big{font-size:24px}
+.buttons{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
+.web{display:inline-flex;align-items:center;padding:14px 28px;border-radius:16px;border:2px solid #fbbf24;color:#fde68a;text-decoration:none;font-weight:bold;font-size:20px}
+.iphone{margin-top:10px;font-size:15px;color:#cbd5e1}
 .note{font-size:14px;color:#94a3b8;margin-top:10px}
 .shots{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:24px 4px;justify-content:safe center}
 .shots img{width:220px;height:auto;flex:none;border-radius:22px;border:3px solid #1e3a8a;scroll-snap-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
