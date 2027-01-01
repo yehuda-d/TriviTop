@@ -46,7 +46,10 @@ function RootLayout() {
   }, [loaded]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') document.documentElement.dir = 'rtl';
+    if (Platform.OS === 'web') {
+      document.documentElement.dir = 'rtl';
+      document.body.style.backgroundColor = '#0a1638';
+    }
     // Recover unfinished purchases / restore "no ads"; harmless if the store is unavailable.
     recoverPurchases().catch(() => {});
     startAudio();
@@ -61,9 +64,11 @@ function RootLayout() {
       <View style={styles.root}>
         <LinearGradient colors={gradient} style={StyleSheet.absoluteFill} />
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
-        <UpdatePrompt />
-        <RewardBurstHost />
+        <View style={styles.column}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }} />
+          <UpdatePrompt />
+          <RewardBurstHost />
+        </View>
       </View>
     </ThemeProvider>
   );
@@ -73,6 +78,9 @@ const styles = StyleSheet.create({
   // direction: 'rtl' keeps native layout right-to-left in Expo Go too, where the
   // expo-localization forcesRTL build setting may not apply. Web uses <html dir="rtl"> instead.
   root: { flex: 1, backgroundColor: colors.bgBottom, ...(Platform.OS === 'web' ? null : { direction: 'rtl' as const }) },
+  // On a desktop browser the game keeps a phone-like column in the middle; the gradient behind it
+  // still fills the whole window. On phones the column is simply full width.
+  column: Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 700, alignSelf: 'center' } : { flex: 1 },
 });
 
 export default Sentry.wrap(RootLayout);

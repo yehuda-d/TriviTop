@@ -41,8 +41,12 @@
       ]
     },
     "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "טריוויטופ",
+      "shortName": "טריוויטופ",
+      "themeColor": "#0a1638",
+      "backgroundColor": "#0a1638"
     },
     "plugins": [
       "expo-router",
@@ -108,7 +112,8 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "baseUrl": "/play"
     },
     "extra": {
       "router": {
