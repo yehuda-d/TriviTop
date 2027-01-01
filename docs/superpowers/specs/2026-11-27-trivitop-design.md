@@ -433,3 +433,15 @@
 - **Going live (2026-12-25, migration 022):** israeli-songs is active and takes path level 6 in every world (replacing code, which stays in free play). The hebrew topic stays inactive.
 - **Hebrew goes live (2026-12-26, migration 023):** hebrew is active and takes path level 19 in every world (replacing tech, which stays in free play). It is a review-all topic too.
 - **Review-all topics** (`topics.review_all`, set for israeli-songs and hebrew): every new generated question waits for manual review, even after the Wikipedia check. In the nightly fill, waiting questions count toward the target, and a review-all topic gets at most 20 waiting questions per difficulty (`MAX_WAITING` in `fill.js`).
+
+## 23. Web version at /play (2027-01)
+
+Full design: [2026-12-27-web-version-design.md](2026-12-27-web-version-design.md).
+
+- The same Expo app is exported for the browser (`web.output: "single"`, base URL `/play`) and served by the Express server at `https://trivitop.com/play` (`server/src/routes/play.js`). It is mainly for iPhone players, who have no store app.
+- The build is committed in `server/public/play`, so Render needs no extra build step. Run `cd client && npm run build:web` and commit the result after any client change that should reach the web.
+- The web build uses the public values of the eas.json `production` profile, ignores local `.env` files, and talks to the server that served it (page origin).
+- Phase 1 has no ads and no purchases on web: every "watch a video" button is hidden, the paywall only says how to earn diamonds, and the store points to the Android app.
+- Google sign-in on web uses Google Identity Services with the same web client ID. `https://trivitop.com` must be listed under "Authorized JavaScript origins" of that OAuth client.
+- Web-only prompts: a sign-in nudge (at most once a day, after a game, diamonds or a leaderboard rank) and, on iPhone Safari, an "add to home screen" guide (every 3 days until dismissed or installed). Only one of them shows per visit; the nudge comes first.
+- The landing page and the duel invite page have a "שחק בדפדפן" button.

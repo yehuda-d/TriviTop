@@ -25,6 +25,16 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Web version (trivitop.com/play)
+
+The browser version is built from this app and committed to the server. After a client change that should reach the web, run:
+
+```bash
+npm run build:web
+```
+
+It exports the app to `dist-web/` (with the production values from `eas.json`, ignoring local `.env` files) and copies it to `../server/public/play`. Commit that folder together with the client change; Render serves it as is.
+
 ## Get a fresh project
 
 When you're ready, run:
