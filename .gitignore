@@ -9,3 +9,6 @@ build/
 
 # Browser automation snapshots (may contain account details)
 .playwright-mcp/
+
+# The committed browser build keeps Expo fonts and icons under assets/node_modules/ (see server/tests/play-build.test.js)
+!server/public/play/assets/node_modules/
