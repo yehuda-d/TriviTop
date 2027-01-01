@@ -4,7 +4,8 @@ import { type DialogRequest, onDialog } from '@/dialog';
 import { colors, fonts, radius } from '@/theme';
 import { GoldButton } from './GoldButton';
 
-// Web only: shows askChoice() questions, since react-native-web's Alert does nothing.
+// Shows askChoice() questions that the native alert can't: all of them on web (react-native-web's Alert
+// does nothing), and ones with more than three buttons in the app.
 export function DialogHost() {
   const [req, setReq] = useState<DialogRequest | null>(null);
   useEffect(() => onDialog(setReq), []);

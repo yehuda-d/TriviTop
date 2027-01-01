@@ -2,7 +2,7 @@ const { Router } = require('express');
 const pool = require('../db');
 const { requireUser } = require('../auth');
 
-const REPORT_REASONS = ['wrong_answer', 'unclear'];
+const REPORT_REASONS = ['wrong_answer', 'unclear', 'answer_in_question'];
 const DEACTIVATE_AT = 3;
 
 const router = Router();

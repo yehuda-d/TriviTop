@@ -50,7 +50,7 @@ export type DailyStatus = {
   played: boolean; result: FinishResponse | null; streak: number; questions: number; pass: number;
   rewards: Record<'fail' | 'pass' | 'perfect', Prize>; streakBonus: Record<string, Prize>;
 };
-export type ReportReason = 'wrong_answer' | 'unclear';
+export type ReportReason = 'wrong_answer' | 'unclear' | 'answer_in_question';
 
 export type Achievement = {
   key: string; icon: string; title: string; desc: string; goal: number; diamonds: number;

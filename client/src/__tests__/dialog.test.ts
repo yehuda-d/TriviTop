@@ -22,3 +22,13 @@ test('on web, where the native alert does nothing, it asks the in-app dialog', a
 test('on web with no dialog on screen it resolves null instead of hanging', async () => {
   await expect(askChoice('מחיקה', 'בטוח?', buttons, 'web')).resolves.toBeNull();
 });
+
+test('in the app, more than three buttons go to the in-app dialog (Android alerts show at most three)', async () => {
+  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const off = onDialog((req) => req.resolve(3));
+  const four = [{ text: 'א' }, { text: 'ב' }, { text: 'ג' }, { text: 'ביטול', style: 'cancel' as const }];
+  await expect(askChoice('דיווח', 'מה הבעיה?', four, 'android')).resolves.toBe(3);
+  expect(spy).not.toHaveBeenCalled();
+  off();
+  spy.mockRestore();
+});
