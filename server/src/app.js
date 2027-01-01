@@ -45,6 +45,10 @@ app.use(['/api/feedback', '/api/questions'], rateLimit({ windowMs: 60 * MINUTE, 
 app.use('/', require('./routes/assetlinks'));
 app.use('/invite', require('./routes/invite'));
 app.use('/', require('./routes/legal'));
+app.use('/play', require('./routes/play').createPlayRouter({
+  dir: require('path').join(__dirname, '..', 'public', 'play'),
+  canonicalHost: process.env.PLAY_HOST || 'trivitop.com',
+}));
 app.use('/', require('./routes/site'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/me', require('./routes/me'));
