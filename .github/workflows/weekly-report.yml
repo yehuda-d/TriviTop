@@ -1,0 +1,45 @@
+name: Weekly report
+
+# Saturday evening numbers email (players, games, top topics, purchases, ads, reports, feedback).
+# Runs before the 20:00 Israel-time Claude scheduled task, which reads this email and sends the final review.
+# The repository is public: the script prints nothing from the report, it only emails it.
+# Secrets: DATABASE_URL, GMAIL_USER, GMAIL_APP_PASSWORD (a Gmail app password), REPORT_TO (optional).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 16 * * 6" # Saturday 16:00 UTC = 18:00 Israel (19:00 in summer)
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --omit=dev
+      - name: Job results of the last 7 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SINCE=$(date -u -d '7 days ago' +%Y-%m-%d)
+          echo "BACKUP_RUNS=$(gh run list -R "$GITHUB_REPOSITORY" -w backup-db.yml --created ">=$SINCE" --json conclusion -q '[.[].conclusion]')" >> "$GITHUB_ENV"
+          echo "GENERATE_RUNS=$(gh run list -R "$GITHUB_REPOSITORY" -w generate-questions.yml --created ">=$SINCE" --json conclusion -q '[.[].conclusion]')" >> "$GITHUB_ENV"
+      - name: Send the report
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: node scripts/weekly-report.js
